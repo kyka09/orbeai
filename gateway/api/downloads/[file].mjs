@@ -6,14 +6,16 @@ const GITHUB_REPO = "kyka09/orbeai";
 const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
 const GITHUB_LATEST_DOWNLOAD = `${GITHUB_RELEASES_URL}/latest/download`;
-const GITHUB_RAW_WEB = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/web`;
+const GITHUB_RAW_BASE = `https://raw.githubusercontent.com/${GITHUB_REPO}/main`;
+const GITHUB_RAW_WEB = `${GITHUB_RAW_BASE}/web`;
 const WEB_RELEASE_CUTOFF_MS = Date.parse("2026-12-29T02:00:00.000Z");
-const APP_VERSION = "2.5.0";
+const APP_VERSION = "2.7.0";
 const MAX_INLINE_STREAM_BYTES = 3_800_000;
 
 const ALLOWED_FILES = {
   "Orbe-AI-macOS.dmg": { mime: "application/x-apple-diskimage", download: true, githubFallback: true },
   "Orbe-AI-macOS-SwiftUI.dmg": { mime: "application/x-apple-diskimage", download: true, githubFallback: true },
+  "install-macos-tahoe.sh": { mime: "text/x-shellscript; charset=utf-8", download: false, noCache: true, githubRepoPath: "scripts/install-macos-tahoe.sh" },
   "Orbe-AI-Windows.zip": { mime: "application/zip", download: true, githubFallback: true },
   "Orbe-AI-Windows.exe": { mime: "application/vnd.microsoft.portable-executable", download: true, githubFallback: true },
   "Orbe-iOS-SwiftUI.zip": { mime: "application/zip", download: true, githubFallback: true },
@@ -56,17 +58,19 @@ async function readStreamBuffer(stream) {
   return Buffer.from(out);
 }
 
-async function fetchGithubRawAsset(relPath, ttlMs) {
+async function fetchGithubRawAsset(relPath, ttlMs, repoRoot = false) {
+  const cacheKey = `${repoRoot ? "root:" : "web:"}${relPath}`;
   const now = Date.now();
-  const cached = rawAssetCache.get(relPath);
+  const cached = rawAssetCache.get(cacheKey);
   if (cached && now - cached.ts < ttlMs) return cached.buf;
   try {
-    const res = await fetch(`${GITHUB_RAW_WEB}/${relPath}`, {
+    const base = repoRoot ? GITHUB_RAW_BASE : GITHUB_RAW_WEB;
+    const res = await fetch(`${base}/${relPath}`, {
       headers: { "User-Agent": "orbe-gateway" }
     });
     if (!res.ok) return cached?.buf || null;
     const buf = Buffer.from(await res.arrayBuffer());
-    rawAssetCache.set(relPath, { ts: now, buf });
+    rawAssetCache.set(cacheKey, { ts: now, buf });
     return buf;
   } catch {
     return cached?.buf || null;
@@ -274,6 +278,26 @@ async function handleGetOrHead(request, isHead) {
   }
 
   const blobEntry = await getBlobMeta(file);
+
+  // Serve repo-root scripts (e.g. install-macos-tahoe.sh) directly with optional ?download=1
+  if (spec.githubRepoPath) {
+    const reqUrl = new URL(request.url);
+    const asDownload = reqUrl.searchParams.get("download") === "1";
+    const rawBuf = await fetchGithubRawAsset(spec.githubRepoPath, 60_000, true);
+    if (rawBuf) {
+      const respHeaders = {
+        ...baseHeaders,
+        "Content-Type": spec.mime,
+        "Content-Length": String(rawBuf.byteLength),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
+      };
+      if (asDownload) {
+        respHeaders["Content-Disposition"] = `attachment; filename="${file}"`;
+      }
+      return new Response(isHead ? null : rawBuf, { status: 200, headers: respHeaders });
+    }
+  }
 
   // Serve updated web shell (index.html) & 512px PWA icons from kyka09/orbeai unless a newer Blob upload exists
   // ?factory=1 always bypasses Blob index.html as a failsafe recovery mechanism

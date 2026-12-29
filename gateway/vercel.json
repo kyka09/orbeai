@@ -7,6 +7,8 @@
   ],
   "rewrites": [
     { "source": "/", "destination": "/api/downloads/index.html" },
+    { "source": "/api/connectors", "destination": "/api/selfmod?scope=connectors" },
+    { "source": "/api/knowledge", "destination": "/api/selfmod?scope=knowledge" },
     { "source": "/api/settings", "destination": "/api/control/settings" },
     { "source": "/api/usage", "destination": "/api/control/usage" },
     { "source": "/api/evolve", "destination": "/api/control/evolve" },

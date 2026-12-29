@@ -1096,6 +1096,36 @@
   .dl-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
   .dl-actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
   .dl-actions-row > * { flex: 1 1 140px; min-width: 0; text-align: center; }
+  .tahoe-box {
+    border: 1px solid var(--accent-border);
+    background: linear-gradient(135deg, var(--accent-soft), transparent 72%);
+    border-radius: 14px; padding: 14px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .tahoe-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tahoe-head strong { font-size: 14px; color: var(--text); }
+  .tahoe-cmd {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 11px; border-radius: 10px;
+    background: var(--code-bg, rgba(0,0,0,.06)); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    color: var(--text); overflow-x: auto; white-space: nowrap;
+  }
+  .dl-divider {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--muted); margin: 2px 0;
+  }
+  .dl-divider::before, .dl-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .conn-fields { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+  .conn-fields-row { display: flex; gap: 7px; flex-wrap: wrap; }
+  .conn-fields-row > * { flex: 1 1 150px; min-width: 0; }
+  .pack-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .pack-chip {
+    border: 1px solid var(--border); background: var(--sidebar); color: var(--text-2);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: .15s;
+  }
+  .pack-chip:hover { border-color: var(--accent-border); color: var(--accent); background: var(--accent-soft); }
   .dl-foot {
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
@@ -1872,7 +1902,7 @@
       <div class="dl-hero">
         <img src="/icon.png" width="56" height="56" style="border-radius:14px;flex-shrink:0;" alt="Icône Orbe">
         <div>
-          <h4>Orbe sur tous vos appareils <span class="dl-tag" id="dlVersionTag">v2.5.0</span></h4>
+          <h4>Orbe sur tous vos appareils <span class="dl-tag" id="dlVersionTag">v2.7.0</span></h4>
           <p>Sélectionnez votre support ci-dessous pour afficher l'installation adaptée avec synchronisation cloud automatique.</p>
         </div>
       </div>
@@ -1882,7 +1912,7 @@
           <button type="button" class="dl-os-btn" data-os="macos" role="tab">
             <span class="dl-os-ico"></span>
             <span class="dl-os-name">macOS</span>
-            <span class="dl-os-sub">.dmg natif</span>
+            <span class="dl-os-sub">Tahoe &amp; .dmg</span>
           </button>
           <button type="button" class="dl-os-btn" data-os="windows" role="tab">
             <span class="dl-os-ico">⊞</span>
@@ -2679,24 +2709,49 @@ function renderDownloadPlatform(os) {
 
   if (os === "macos") {
     const sz = fmtSize(f["Orbe-AI-macOS.dmg"]?.size);
+    const swSz = fmtSize(f["Orbe-AI-macOS-SwiftUI.dmg"]?.size);
     const dmgHref = resolveDownloadHref("Orbe-AI-macOS.dmg");
+    const swiftDmgHref = resolveDownloadHref("Orbe-AI-macOS-SwiftUI.dmg");
+    const origin = (location.origin && location.origin.startsWith("http")) ? location.origin : "https://orbeai-pro.vercel.app";
+    const tahoeCmd = `curl -fsSL ${origin}/api/downloads/install-macos-tahoe.sh | bash`;
     panel.innerHTML = `
       <div class="dl-card-head">
         <h5> Orbe AI pour macOS</h5>
-        <span class="dl-tag">${sz ? `${sz} · .dmg natif` : "macOS 13+ · .dmg"}</span>
+        <span class="dl-tag">macOS Tahoe 26 &amp; macOS 13+${sz ? ` · ${sz}` : ""}</span>
       </div>
-      <div class="dl-actions">
-        <a class="btn-primary" style="text-align:center;" href="${esc(dmgHref)}" download="Orbe-AI-macOS.dmg">Télécharger pour macOS (.dmg)</a>
+
+      <div class="tahoe-box">
+        <div class="tahoe-head">
+          <strong>🚀 Édition Spéciale macOS Tahoe (26) &amp; Sequoia (15+)</strong>
+          <span class="dl-tag">Sans blocage Réglages Sécurité</span>
+        </div>
+        <div style="font-size:12.8px;color:var(--text-2);line-height:1.5;">
+          Installe et compile/signe <strong>Orbe AI</strong> nativement sur votre Mac avec <strong>Hardened Runtime</strong> et <strong>zéro quarantaine navigateur</strong> — aucun passage par <em>Réglages Système → Confidentialité et sécurité</em>, tout en gardant <strong>100 % des fonctions natives</strong> (OrbeBridge, Accès Disque Complet, Mode Admin de session, Touch ID).
+        </div>
+        <div class="tahoe-cmd" id="tahoeCmdText">${esc(tahoeCmd)}</div>
         <div class="dl-actions-row">
-          <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases (.dmg) ↗</a>
+          <button type="button" class="btn-primary" style="width:auto;" onclick="copyTahoeCommand(this)">📋 Copier la commande Tahoe</button>
+          <a class="btn-secondary" href="/api/downloads/install-macos-tahoe.sh?download=1" download="install-macos-tahoe.sh">Télécharger le script (.sh)</a>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">
+          Ouvrez l'app <strong>Terminal</strong> sur votre Mac, collez la commande et validez avec Entrée : Orbe AI s'installe dans <em>Applications</em> et se lance directement.
+        </div>
+      </div>
+
+      <div class="dl-divider">Ou téléchargement classique (.dmg)</div>
+
+      <div class="dl-actions">
+        <div class="dl-actions-row">
+          <a class="btn-secondary" style="font-weight:600;" href="${esc(dmgHref)}" download="Orbe-AI-macOS.dmg">Télécharger .dmg Universel${sz ? ` (${sz})` : ""}</a>
+          <a class="btn-secondary" href="${esc(swiftDmgHref)}" download="Orbe-AI-macOS-SwiftUI.dmg">Version SwiftUI${swSz ? ` (${swSz})` : ""}</a>
+          <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
         </div>
       </div>
       <ul class="dl-list">
-        <li>Application native universelle macOS (Apple Silicon &amp; Intel) avec Mode Admin de session, fenêtre sans bordure et icône lavande</li>
-        <li>Accès disque dur local complet &amp; commandes système avec validation Touch ID</li>
-        <li><strong>Installation :</strong> ouvrez le fichier <code>.dmg</code> puis glissez <strong>Orbe AI</strong> dans <em>Applications</em></li>
+        <li><strong>Binaire Universel (Apple Silicon &amp; Intel)</strong> signé <em>Hardened Runtime + Entitlements</em> avec Mode Admin de session, accès disque local et fenêtre native</li>
+        <li><strong>Note macOS Tahoe sur .dmg :</strong> Safari/Chrome ajoute un attribut de quarantaine sur les <code>.dmg</code> sans certificat Apple Developer ID payant — utilisez la commande <strong>Édition Tahoe</strong> ci-dessus pour l'éviter complètement, ou autorisez dans <em>Réglages Système → Confidentialité et sécurité</em>.</li>
       </ul>`;
-    tip.textContent = "Astuce macOS : si Gatekeeper bloque au 1er lancement, faites clic droit → Ouvrir.";
+    tip.textContent = "Recommandé sous macOS Tahoe 26 : utilisez l'Édition Spéciale Tahoe (1 commande Terminal) pour éviter le blocage Sécurité sans perdre aucune fonction.";
   } else if (os === "windows") {
     const exeSz = fmtSize(f["Orbe-AI-Windows.exe"]?.size);
     const zipSz = fmtSize(f["Orbe-AI-Windows.zip"]?.size);
@@ -2769,6 +2824,19 @@ function renderDownloadPlatform(os) {
     tip.textContent = "Astuce Android : si le navigateur bloque l'ouverture de l'APK, ouvrez-le depuis l'app Fichiers → Téléchargements.";
   }
 }
+
+window.copyTahoeCommand = async (btn) => {
+  const txt = $("tahoeCmdText")?.textContent?.trim() || "curl -fsSL https://orbeai-pro.vercel.app/api/downloads/install-macos-tahoe.sh | bash";
+  try {
+    await navigator.clipboard.writeText(txt);
+    const prev = btn.textContent;
+    btn.textContent = "✓ Commande copiée ! Collez-la dans Terminal";
+    showOrbeToast("Commande macOS Tahoe copiée — collez-la dans Terminal");
+    setTimeout(() => { btn.textContent = prev; }, 2600);
+  } catch {
+    prompt("Copiez cette commande et exécutez-la dans Terminal :", txt);
+  }
+};
 
 window.triggerAndroidInstall = async () => {
   if (deferredPwaPrompt) {
@@ -3308,7 +3376,7 @@ function extractOrbeTags(text, tagName) {
 
 function stripOrbeTags(text) {
   let s = String(text || "");
-  for (const tagName of ["ORBE_SELFMOD", "ORBE_EVOLVE", "ORBE_PLUGIN", "ORBE_TOOL"]) {
+  for (const tagName of ["ORBE_SELFMOD", "ORBE_CONNECTOR", "ORBE_EVOLVE", "ORBE_PLUGIN", "ORBE_TOOL"]) {
     const prefix = `[[${tagName}:`;
     let out = "", pos = 0;
     while (true) {
@@ -3832,6 +3900,302 @@ async function continueAfterTool(tool, body, depth = 0) {
   await runStream(buildPayloadMessages(), "", depth + 1);
 }
 
+/* ==========================================================================
+   CONNECTEURS PRO (React/Rea · GitHub · Vercel · Supabase · API Custom)
+   & PACKS D'EXPERTISE INTÉGRÉS (Cybersécurité · Senior Dev · Actu · Scolaire FR)
+   ========================================================================== */
+const DEFAULT_KNOWLEDGE_PACKS = [
+  {
+    id: "cybersecurity",
+    icon: "🛡️",
+    name: "Cybersécurité, Réseaux & Sécurité Logicielle",
+    badge: "Défensif & Pentest autorisé",
+    enabled: true,
+    description: "TCP/IP, DNS/TLS/VPN, OWASP Top 10 & API, AppSec, sécurité mémoire/binaire, durcissement Linux/macOS/Windows/Docker, cryptographie appliquée, CTF & MITRE ATT&CK.",
+    presets: [
+      { label: "Audit OWASP Top 10", prompt: "Fais-moi un cours senior + checklist pratique sur l'OWASP Top 10 (XSS, SQLi, SSRF, IDOR, Auth/JWT) avec exemples vulnérables et correctifs sécurisés." },
+      { label: "Architecture Réseau & Firewall", prompt: "Explique en profondeur l'architecture réseau sécurisée : modèle OSI/TCP-IP, VLAN, TLS 1.3, mTLS, WireGuard, pare-feu pf/nftables et détection d'intrusion." },
+      { label: "Durcissement & CTF", prompt: "Propose-moi un parcours d'entraînement CTF / pentesting autorisé (reconnaissance éthique, analyse de vulnérabilités web/binaire, durcissement Linux/macOS)." }
+    ]
+  },
+  {
+    id: "senior_dev",
+    icon: "💻",
+    name: "Programmation Niveau Senior / Staff",
+    badge: "Architecture & Prod",
+    enabled: true,
+    description: "Clean Architecture, DDD, SOLID, TypeScript/React/Next/Node, Python, Rust, Go, Swift, Kotlin, C/C++, PostgreSQL/RLS, systèmes distribués, perf, tests & CI/CD.",
+    presets: [
+      { label: "Architecture Full-Stack", prompt: "Conçois une architecture full-stack production-ready (React/Next.js + API + PostgreSQL/Supabase + auth + observabilité + CI/CD) en détaillant chaque choix technique." },
+      { label: "Revue de Code Senior", prompt: "Passe en mode Staff Engineer Reviewer : je vais te montrer un projet ou du code, audite sécurité, performance, maintenabilité, complexité et edge cases." },
+      { label: "Systèmes Distribués", prompt: "Explique avec schémas et code idiomatique les patterns critiques en production : idempotence, caches, queues, rate limiting, concurrence et profiling." }
+    ]
+  },
+  {
+    id: "live_news",
+    icon: "📰",
+    name: "Actualité en Direct & Veille Multi-Sources",
+    badge: "Web Search Auto",
+    enabled: true,
+    description: "Activation automatique de la recherche web pour les questions d'actualité, géopolitique, tech/IA, économie, sciences, sorties récentes et dates actuelles avec sources citées.",
+    presets: [
+      { label: "Briefing Actu du Jour", prompt: "Fais-moi le briefing complet de l'actualité mondiale et française aujourd'hui (géopolitique, économie, tech/IA, sciences) en citant tes sources." },
+      { label: "Veille Tech & IA", prompt: "Quelles sont les dernières nouveautés majeures en IA, cybersécurité et développement logiciel cette semaine ?" }
+    ]
+  },
+  {
+    id: "french_curriculum",
+    icon: "🇫🇷",
+    name: "Programmes Scolaires Français (Toutes Spécialités)",
+    badge: "Collège · Lycée · Bac",
+    enabled: true,
+    description: "Programmes officiels Éducation Nationale : Collège/Brevet, Tronc commun Lycée (Français, Philo 17 notions, HG/EMC, Ens. Scientifique), toutes les spécialités Bac Général (Maths/Expertes, NSI, Physique-Chimie, SVT, SES, HGGSP, HLP, LLCER, SI, Arts…) & Techno (STI2D, STMG, STL, ST2S…), Grand Oral & Parcoursup.",
+    presets: [
+      { label: "Spé Maths / Expertes", prompt: "Fais-moi une fiche de révision complète Terminale Spé Maths (+ Maths Expertes si pertinent) avec théorèmes, méthodes types Bac et 2 exercices corrigés." },
+      { label: "Spé NSI / Physique / SVT", prompt: "Prépare-moi un entraînement type Bac en Spécialité NSI, Physique-Chimie ou SVT (demande-moi d'abord la spécialité et le chapitre)." },
+      { label: "Philo · HGGSP · SES · Français", prompt: "Aide-moi à préparer le Bac en Philosophie (17 notions), Français (EAF), SES ou HGGSP avec méthodologie dissertation/commentaire et sujet guidé." },
+      { label: "Grand Oral", prompt: "Aide-moi à préparer mon Grand Oral du Bac selon mes deux spécialités : choix de problématique, plan 10 minutes, arguments et questions du jury." }
+    ]
+  }
+];
+
+let connectorsState = {
+  builtins: [
+    { id: "react", name: "React / Rea Studio", icon: "⚛️", category: "Création de projets", connected: true, builtinReady: true, enabled: true, description: "Génère des projets complets React + Vite, Next.js, React + Supabase ou Landing Tailwind avec aperçu interactif.", actions: ["scaffold_project"] },
+    { id: "github", name: "GitHub", icon: "🐙", category: "Dépôts & Code", connected: false, enabled: false, owner: "", username: "", maskedToken: "", description: "Crée des dépôts, lit des fichiers, pousse un projet complet en commit atomique et gère les issues GitHub.", actions: ["list_repos", "create_repo", "read_file", "commit_file", "commit_files", "list_issues", "create_issue"] },
+    { id: "vercel", name: "Vercel", icon: "▲", category: "Hébergement & Déploiement", connected: false, enabled: false, username: "", teamId: "", maskedToken: "", description: "Crée des projets Vercel, configure les variables d'environnement et déploie tes sites/apps en direct.", actions: ["list_projects", "create_project", "deploy_files", "list_deployments", "set_env_var"] },
+    { id: "supabase", name: "Supabase", icon: "⚡", category: "Base de données & Auth", connected: false, enabled: false, projectUrl: "", projectRef: "", hasAccessToken: false, hasApiKey: false, maskedAccessToken: "", maskedApiKey: "", description: "Crée des bases Postgres, exécute des migrations SQL + RLS, liste les tables et interroge tes données via PostgREST.", actions: ["list_orgs", "list_projects", "create_project", "list_tables", "run_sql", "rest_query"] }
+  ],
+  custom: []
+};
+let knowledgeState = {
+  packs: DEFAULT_KNOWLEDGE_PACKS.map((p) => ({ ...p })),
+  prefs: { packs: { cybersecurity: true, senior_dev: true, live_news: true, french_curriculum: true }, customNotes: "" }
+};
+const connectorPreviewStore = new Map();
+
+async function loadConnectorsAndKnowledge() {
+  try {
+    const [cr, kr] = await Promise.all([
+      api("/api/connectors").catch(() => null),
+      api("/api/knowledge").catch(() => null)
+    ]);
+    if (cr?.ok) {
+      const cd = await cr.json();
+      if (cd.connectors) connectorsState = cd.connectors;
+    }
+    if (kr?.ok) {
+      const kd = await kr.json();
+      if (Array.isArray(kd.packs)) knowledgeState.packs = kd.packs;
+      if (kd.prefs) knowledgeState.prefs = kd.prefs;
+    }
+    if (activeWsView === "plugins" || activeWsView === "learning") renderWorkspaceView();
+  } catch {}
+}
+
+function isKnowledgeEnabled(id) {
+  return knowledgeState?.prefs?.packs?.[id] !== false;
+}
+
+function wantsCybersecurity(text) {
+  const s = String(text || "").toLowerCase();
+  return /(cybers[eé]cur|hacking|hacker|pentest|ctf|owasp|xss|sqli|sql injection|ssrf|csrf|idor|jwt|oauth|oidc|tls|ssl|mtls|wireguard|vpn|firewall|pare[- ]?feu|nftables|iptables|\bpf\b|wireshark|tcpdump|nmap|burp|metasploit|mitre|att&ck|siem|soc|rce|buffer overflow|aslr|reverse engineering|fuzzing|durcissement|hardening|cryptograph|aes|chacha|rsa|ed25519|argon2|zero[- ]?trust|vuln[eé]rabilit|faille|r[eé]seau|tcp\/ip|osi|dnssec|bgp|vlan|ids|ips|appsec|devsecops|malware|phishing|ransomware|sécurité (réseau|logiciel|web|système|linux|macos|windows))/i.test(s);
+}
+
+function wantsSeniorDev(text) {
+  const s = String(text || "").toLowerCase();
+  return /(code|cod[eé]r|programm|d[eé]velopp|architect|refactor|debug|optimis|performanc|algorithm|complexit|design pattern|solid|ddd|clean architecture|typescript|javascript|react|next\.?js|vite|node\.?js|python|rust|golang|\bgo\b|swift|swiftui|kotlin|java\b|c\+\+|c#|dotnet|sql|postgres|supabase|redis|docker|kubernetes|ci\/cd|github actions|api rest|graphql|websocket|microservice|test unitaire|e2e|playwright|vitest|pytest|git\b|backend|frontend|fullstack|full-stack|script|fonction|classe|composant|requ[eê]te|base de donn[eé]es)/i.test(s);
+}
+
+function wantsLiveNews(text) {
+  const s = String(text || "").toLowerCase();
+  return /(actualit[eé]|actu\b|news|derni[eè]res nouvelles|aujourd['’]hui|hier|cette semaine|ce mois|en ce moment|en direct|breaking|m[eé]t[eé]o|cours (du|de l|de la)|prix (du|de l|actuel)|bourse|bitcoin|crypto|match|score|[eé]lection|gouvernement|guerre|conflit|g[eé]opolitique|sortie (de|du|r[eé]cente)|nouveaut[eé]s?|mise [aà] jour r[eé]cente|2025|2026|qui est le pr[eé]sident|qui a gagn[eé]|veille (tech|ia|actu))/i.test(s);
+}
+
+function wantsFrenchCurriculum(text) {
+  const s = String(text || "").toLowerCase();
+  return /(\bbac\b|baccalaur[eé]at|brevet|\bdnb\b|lyc[eé]e|coll[eè]ge|terminale|premi[eè]re|seconde|troisi[eè]me|quatri[eè]me|cinqui[eè]me|sixi[eè]me|parcoursup|grand oral|sp[eé]cialit[eé]|sp[eé]\s*(maths?|nsi|physique|chimie|svt|ses|hggsp|hlp|llcer|llca|si|arts|eppcs)|maths?\s*(expertes|compl[eé]mentaires)|\bnsi\b|\bhggsp\b|\bhlp\b|\bllcer\b|\bses\b|\bsvt\b|\bsti2d\b|\bstmg\b|\bstl\b|\bst2s\b|\bstd2a\b|\bsthr\b|\beaf\b|enseignement scientifique|programme scolaire|[eé]ducation nationale|dissertation|commentaire lin[eé]aire|commentaire compos[eé]|explication de texte|philo(sophie)?|notions? de philo|fiche de r[eé]vision|annale|sujet (type )?bac|exercice corrig[eé]|devoir maison|\bdm\b|\bds\b|contr[oô]le de)/i.test(s);
+}
+
+function wantsConnector(text) {
+  const s = String(text || "").toLowerCase();
+  return /(cr[eé](e|er|ation)\s+(un\s+|une\s+|mon\s+|le\s+)?(projet|site|app|application|repo|d[eé]p[oô]t|base|table|landing|saas|portfolio|dashboard)|scaffold|initialise\s+(un\s+)?projet|d[eé]plo(ie|yer|iement)|pousse(r)?\s+sur\s+github|commit|github|vercel|supabase|\brea\b|\breact\b|next\.?js|vite|connecteur|plugin\s+(react|rea|github|vercel|supabase)|table\s+sql|migration\s+sql|postgrest)/i.test(s);
+}
+
+function buildKnowledgeSystemPrompt(lastText) {
+  const nowFr = new Date().toLocaleString("fr-FR", {
+    timeZone: "Europe/Paris",
+    weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+  const activePacks = [];
+  if (isKnowledgeEnabled("cybersecurity")) activePacks.push("Cybersécurité/Réseaux/AppSec");
+  if (isKnowledgeEnabled("senior_dev")) activePacks.push("Ingénierie Logicielle Senior/Staff");
+  if (isKnowledgeEnabled("live_news")) activePacks.push("Actualité en direct (web search auto)");
+  if (isKnowledgeEnabled("french_curriculum")) activePacks.push("Programmes officiels Éducation Nationale FR (Collège, Lycée, toutes spécialités Bac)");
+
+  const blocks = [
+    `Repère temporel actuel (heure de Paris) : ${nowFr}.`,
+    activePacks.length ? `Domaines d'expertise intégrés actifs d'Orbe AI : ${activePacks.join(" · ")}.` : ""
+  ];
+
+  if (isKnowledgeEnabled("cybersecurity") && wantsCybersecurity(lastText)) {
+    blocks.push(`[PACK EXPERTISE — CYBERSÉCURITÉ, RÉSEAUX & SÉCURITÉ LOGICIELLE]
+Adopte le niveau d'un Principal Security Engineer / Architecte Réseau & AppSec :
+- Réseaux : modèle OSI & TCP/IP, routage/BGP, VLAN, DNS/DNSSEC, TLS 1.3, mTLS, PKI, VPN (WireGuard, IPsec), pare-feu (pf, nftables), IDS/IPS, analyse de paquets (Wireshark/tcpdump), architecture Zero-Trust.
+- Sécurité logicielle & Web : OWASP Top 10 & API Security Top 10 (XSS, SQLi, SSRF, CSRF, IDOR, Broken Auth/JWT/OAuth2/OIDC, désérialisation, race conditions, CSP/CORS/HSTS), sécurité mémoire & binaire (ASLR, DEP/NX, CFI, fuzzing, analyse statique/dynamique), durcissement Linux/macOS/Windows/Docker/Kubernetes, cryptographie appliquée (AES-GCM, ChaCha20-Poly1305, Ed25519, Argon2id).
+- Méthodologie pentest autorisé, CTF & défense : reconnaissance méthodique, modélisation des menaces (STRIDE), MITRE ATT&CK, SIEM/journalisation, détection et réponse à incident.
+- RÈGLE ÉTHIQUE STRICTE : cadre exclusivement défensif, éducatif, CTF et audits dûment autorisés. Refuse toute aide à une intrusion non autorisée, vol d'identifiants ou création de malware offensif ; explique le mécanisme de la vulnérabilité, son impact, comment la détecter et le correctif exact prêt pour la production.`);
+  }
+
+  if (isKnowledgeEnabled("senior_dev") && wantsSeniorDev(lastText)) {
+    blocks.push(`[PACK EXPERTISE — INGÉNIERIE LOGICIELLE NIVEAU SENIOR / STAFF]
+Adopte le standard d'un Staff Software Engineer :
+- Fournis du code complet, idiomatique, propre et prêt pour la production (jamais de pseudo-code paresseux ni de « // TODO » quand une vraie implémentation est attendue).
+- Maîtrise approfondie : TypeScript/JavaScript (React 19, Next.js, Vite, Node.js), Python, Rust, Go, Swift/SwiftUI, Kotlin/Android, C/C++, C#/.NET, SQL/PostgreSQL (index, transactions, RLS, migrations).
+- Intègre systématiquement : architecture claire (SOLID, séparation des responsabilités), validation des entrées, gestion d'erreurs robuste, sécurité par défaut (zéro secret codé en dur, requêtes paramétrées), complexité temps/mémoire, tests et compromis architecturaux explicites.`);
+  }
+
+  if (isKnowledgeEnabled("live_news") && wantsLiveNews(lastText)) {
+    blocks.push(`[PACK EXPERTISE — ACTUALITÉ EN DIRECT]
+La recherche web en direct est activée pour cette requête. Appuie-toi en priorité sur les résultats web récents fournis, précise toujours les dates exactes, croise plusieurs sources, distingue clairement les faits vérifiés de l'analyse, et signale honnêtement si une information n'est pas encore confirmée.`);
+  }
+
+  if (isKnowledgeEnabled("french_curriculum") && wantsFrenchCurriculum(lastText)) {
+    blocks.push(`[PACK EXPERTISE — PROGRAMMES SCOLAIRES FRANÇAIS (ÉDUCATION NATIONALE — TOUTES SPÉCIALITÉS)]
+Tu es un professeur agrégé expert des programmes officiels français (Bulletin Officiel) :
+- Collège (6e à 3e & Brevet/DNB) : Français, Maths, Histoire-Géo-EMC, Physique-Chimie, SVT, Technologie, Langues vivantes.
+- Lycée Tronc Commun (2nde, 1re, Terminale) :
+  • Français (EAF 1re : dissertation, commentaire linéaire/composé, question de grammaire, oral sur œuvres au programme).
+  • Philosophie (Terminale — 17 notions officielles : Art, Bonheur, Conscience, Devoir, État, Inconscient, Justice, Langage, Liberté, Nature, Raison, Religion, Science, Technique, Temps, Travail, Vérité ; méthodologie rigoureuse dissertation & explication de texte).
+  • Histoire-Géographie & EMC, Enseignement Scientifique, LVA/LVB.
+- TOUTES les spécialités du Bac Général (1re & Terminale) :
+  • Mathématiques (suites, limites, dérivation, intégrales, équations différentielles, loi binomiale/grands nombres, géométrie dans l'espace, combinatoire) + Maths Expertes (complexes, matrices, graphes, arithmétique/Bézout/Gauss/Fermat) + Maths Complémentaires.
+  • NSI (Python, structures de données, POO, récursivité, arbres/graphes, programmation dynamique, SQL/bases relationnelles, réseaux/protocoles, OS/processus, sécurité).
+  • Physique-Chimie (mécanique/Newton/Kepler, ondes/interférences/Doppler, optique, thermodynamique, circuits RC, acide-base/pH/titrages, cinétique, chimie organique, incertitudes).
+  • SVT (génétique/méiose/brassages, géologie/tectonique/datation, climat, immunologie, système nerveux/muscle, photosynthèse/ATP).
+  • SES (croissance, commerce international, chômage, crises financières, politiques européennes, structure sociale, école, mobilité sociale, engagement politique, environnement — méthodologie EC1/EC2/EC3 & dissertation).
+  • HGGSP (démocratie, puissances, frontières, information/médias, États & religions, espace/mers, guerre & paix, histoire & mémoires, patrimoine, environnement, connaissance).
+  • HLP (pouvoirs de la parole, représentations du monde, recherche de soi, humanité en question), LLCER / AMC, LLCA (Latin/Grec), Sciences de l'Ingénieur (SI), Arts, EPPCS, Biologie-Écologie.
+- Séries Technologiques : STI2D (I2D, SIN, EE, AC, ITEC), STMG (MSGN, Droit & Économie), STL, ST2S, STD2A, STHR, S2TMD, STAV.
+- Examens : Grand Oral (problématique adossée aux spécialités, exposé 10 min, entretien jury) et Parcoursup.
+Respecte les notations officielles françaises, les étapes de rédaction attendues au barème du Bac/Brevet, et propose exercices progressifs ou corrigés détaillés.`);
+  }
+
+  if (knowledgeState?.prefs?.customNotes?.trim()) {
+    blocks.push(`[Notes d'expertise personnalisées de l'utilisateur]\n${knowledgeState.prefs.customNotes.trim()}`);
+  }
+  return blocks.filter(Boolean).join("\n\n");
+}
+
+function buildConnectorsSystemPrompt() {
+  const b = connectorsState?.builtins || [];
+  const active = b.filter((c) => c.enabled && c.connected);
+  const unconfigured = b.filter((c) => !c.connected);
+  const custom = (connectorsState?.custom || []).filter((c) => c.enabled);
+
+  const lines = [
+    `[CONNECTEURS PRO & CRÉATION DE PROJETS — ORBE AI]`,
+    `Connecteurs prêts & actifs : ${active.map((c) => `${c.id} (${c.name}${c.owner ? ` @${c.owner}` : ""}${c.username ? ` @${c.username}` : ""}${c.projectRef ? ` ref:${c.projectRef}` : ""})`).join(", ") || "react (React / Rea Studio)"}.`,
+    unconfigured.length ? `Connecteurs disponibles mais non encore liés (si l'utilisateur les demande, indique-lui d'ajouter sa clé dans 🧩 Plugins → Connecteurs Pro) : ${unconfigured.map((c) => c.name).join(", ")}.` : "",
+    custom.length ? `Connecteurs API personnalisés actifs : ${custom.map((c) => `${c.id} (${c.name} → ${c.baseUrl})`).join(", ")}.` : "",
+    `Pour créer, pousser, configurer ou déployer un projet réellement, émets une balise JSON valide [[ORBE_CONNECTOR:{...}]] en fin de réponse :`,
+    `1. React / Rea Studio (génère un projet complet + aperçu live dans le Panel Interactif) :
+[[ORBE_CONNECTOR:{"connector":"react","action":"scaffold_project","template":"react-vite","name":"Mon App","description":"Description courte","accentColor":"#7c6ae6","features":["Fonction 1","Fonction 2"]}]]
+(templates valides : "react-vite", "nextjs", "react-supabase", "landing-tailwind" ; tu peux aussi passer un tableau "files":[{"path":"src/App.jsx","content":"..."}] pour personnaliser le code exact !)`,
+    `2. GitHub (dépôts, fichiers, commit atomique d'un projet) :
+- [[ORBE_CONNECTOR:{"connector":"github","action":"list_repos"}]]
+- [[ORBE_CONNECTOR:{"connector":"github","action":"create_repo","name":"mon-projet","description":"...","private":false}]]
+- [[ORBE_CONNECTOR:{"connector":"github","action":"commit_files","owner":"OWNER","repo":"mon-projet","useLastScaffold":true,"message":"feat: initial scaffold"}]]
+- [[ORBE_CONNECTOR:{"connector":"github","action":"commit_file","owner":"OWNER","repo":"mon-projet","path":"README.md","content":"...","message":"docs: update"}]]
+- [[ORBE_CONNECTOR:{"connector":"github","action":"read_file","owner":"OWNER","repo":"mon-projet","path":"package.json"}]]`,
+    `3. Vercel (projets, déploiement en direct avec URL publique, variables d'env) :
+- [[ORBE_CONNECTOR:{"connector":"vercel","action":"list_projects"}]]
+- [[ORBE_CONNECTOR:{"connector":"vercel","action":"deploy_files","name":"mon-projet","useLastScaffold":true,"target":"production"}]]
+- [[ORBE_CONNECTOR:{"connector":"vercel","action":"create_project","name":"mon-projet","framework":"vite"}]]
+- [[ORBE_CONNECTOR:{"connector":"vercel","action":"set_env_var","projectId":"...","key":"VITE_SUPABASE_URL","value":"..."}]]`,
+    `4. Supabase (bases Postgres, SQL/RLS, tables, requêtes PostgREST) :
+- [[ORBE_CONNECTOR:{"connector":"supabase","action":"list_projects"}]]
+- [[ORBE_CONNECTOR:{"connector":"supabase","action":"list_tables","projectRef":"REF"}]]
+- [[ORBE_CONNECTOR:{"connector":"supabase","action":"run_sql","projectRef":"REF","query":"CREATE TABLE IF NOT EXISTS ...;"}]]
+- [[ORBE_CONNECTOR:{"connector":"supabase","action":"rest_query","table":"items","method":"GET","query":"select=*&limit=20"}]]`,
+    custom.length ? `5. Connecteur personnalisé : [[ORBE_CONNECTOR:{"connector":"custom","id":"SLUG","method":"GET","path":"endpoint","body":{}}]]` : "",
+    `Astuce multi-étapes : tu peux d'abord appeler react.scaffold_project (exécuté automatiquement), puis enchaîner github.create_repo + github.commit_files (useLastScaffold:true) et/ou vercel.deploy_files (useLastScaffold:true) pour livrer un projet complet en ligne !`
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+function isReadOnlyConnectorTag(tag) {
+  const c = String(tag?.connector || "").toLowerCase();
+  const a = String(tag?.action || "").toLowerCase();
+  if (c === "react" || c === "rea") return true;
+  if (c === "github" && ["list_repos", "read_file", "list_issues"].includes(a)) return true;
+  if (c === "vercel" && ["list_projects", "list_deployments"].includes(a)) return true;
+  if (c === "supabase" && ["list_orgs", "list_projects", "list_tables"].includes(a)) return true;
+  return false;
+}
+
+async function executeConnectorTag(tag) {
+  const r = await api("/api/connectors", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "run_connector", connector: tag.connector, params: tag })
+  });
+  const d = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || !d.ok) {
+    return { ok: false, connector: tag.connector, action: tag.action, summary: `${tag.connector}.${tag.action || "run"} : ${d.error || "Erreur"}`, data: d };
+  }
+  let previewId = null;
+  if (d.result?.previewHtml) {
+    previewId = "prev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    connectorPreviewStore.set(previewId, d.result.previewHtml);
+    openArtifact(d.result.previewHtml, "html");
+  }
+  const url = d.result?.url || d.result?.inspectorUrl || null;
+  const summary = d.connector === "react"
+    ? `Projet « ${d.result?.name} » (${d.result?.template}) généré — ${d.result?.fileCount || 0} fichiers prêts`
+    : `${d.connector}.${d.action || "ok"} exécuté avec succès${url ? ` → ${url}` : ""}`;
+  return {
+    ok: true,
+    connector: d.connector,
+    action: d.action,
+    summary,
+    url,
+    previewId,
+    data: { ...d.result, ...(d.result?.previewHtml ? { previewHtml: "[ouvert dans le Panel Interactif]" } : {}) }
+  };
+}
+
+window.openConnectorPreview = (previewId) => {
+  const html = connectorPreviewStore.get(previewId);
+  if (html) openArtifact(html, "html");
+};
+
+window.applyPendingConnectors = async (msgIdx, allow, depth = 0) => {
+  const msg = activeConv?.messages?.[msgIdx];
+  if (!msg?.pendingConnectors?.length) return;
+  const tags = msg.pendingConnectors;
+  delete msg.pendingConnectors;
+  if (!allow) {
+    msg.connectorResults = [{ ok: false, summary: "Action connecteur annulée par l'utilisateur." }];
+    renderMessages();
+    return;
+  }
+  msg.connectorResults = [{ ok: true, summary: "Exécution des connecteurs en cours…" }];
+  renderMessages();
+  const results = [];
+  for (const tag of tags) {
+    results.push(await executeConnectorTag(tag));
+  }
+  msg.connectorResults = results;
+  renderMessages();
+  const report = results.map((r) => `[Connecteur ${r.connector}.${r.action || "run"} (${r.ok ? "OK" : "ERREUR"})]\n${JSON.stringify(r.data, null, 2).slice(0, 4500)}`).join("\n\n");
+  activeConv.messages.push({
+    role: "user",
+    content: `${report}\n\nSynthétise clairement le résultat pour l'utilisateur (avec liens cliquables s'il y en a) et poursuis l'étape suivante si nécessaire.`
+  });
+  await runStream(buildPayloadMessages(), "", depth + 1);
+};
+
 function buildPayloadMessages() {
   const base = activeConv.messages.map(({ role, content }) => ({ role, content }));
   const sysBlocks = [];
@@ -3840,6 +4204,9 @@ function buildPayloadMessages() {
   const lastText = typeof lastUser?.content === "string"
     ? lastUser.content
     : (Array.isArray(lastUser?.content) ? lastUser.content.map((p) => p.text || "").join(" ") : "");
+  const knowBlock = buildKnowledgeSystemPrompt(lastText);
+  if (knowBlock) sysBlocks.push(knowBlock);
+  if (wantsConnector(lastText)) sysBlocks.push(buildConnectorsSystemPrompt());
   if (wantsSelfMod(lastText)) sysBlocks.push(buildSelfModSystemPrompt());
   if (window.orbeMac?.isMacApp && macAgentEnabled && macInfo) sysBlocks.push(MAC_SYSTEM_PROMPT());
   if (sysBlocks.length) {
@@ -3959,6 +4326,14 @@ function renderMessages() {
         <button class="tool-deny" onclick="applyPendingSelfMods(${idx}, false)">Ignorer</button>
       </div>
     </div>` : (m.selfModResults?.length ? `<div class="evolve-card">${m.selfModResults.map((r) => `<div><strong>🧬 ${esc(r.summary)}</strong></div>`).join("")}${m.selfModResults.some((r) => r.reloadRequired) ? `<div class="tool-btns"><button class="tool-allow" onclick="location.reload()">Recharger maintenant</button></div>` : ""}</div>` : "");
+    const connectorHtml = m.pendingConnectors?.length ? `<div class="evolve-card">
+      <strong>🔌 Action connecteur proposée (${m.pendingConnectors.map((c) => esc(`${c.connector}.${c.action || "run"}`)).join(", ")})</strong>
+      <pre>${esc(JSON.stringify(m.pendingConnectors.length === 1 ? m.pendingConnectors[0] : m.pendingConnectors, null, 2).slice(0, 2600))}</pre>
+      <div class="tool-btns">
+        <button class="tool-allow" onclick="applyPendingConnectors(${idx}, true)">Exécuter</button>
+        <button class="tool-deny" onclick="applyPendingConnectors(${idx}, false)">Ignorer</button>
+      </div>
+    </div>` : (m.connectorResults?.length ? `<div class="evolve-card">${m.connectorResults.map((r) => `<div style="margin-bottom:4px;"><strong>${r.ok ? "🔌" : "⚠️"} ${esc(r.summary)}</strong>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;">Ouvrir ↗</a>` : ""}</div>`).join("")}${m.connectorResults.some((r) => r.previewId) ? `<div class="tool-btns">${m.connectorResults.filter((r) => r.previewId).map((r) => `<button class="tool-allow" onclick="openConnectorPreview('${r.previewId}')">👁️ Ouvrir l'aperçu du projet</button>`).join("")}</div>` : ""}</div>` : "");
     const mediaHtml = m.media ? (
       m.media.type === "image"
         ? `<div class="media-card"><img src="${m.media.dataUrl}" alt="${esc(m.media.prompt || "Image Orbe")}"><div class="media-foot"><span>🎨 ${esc(m.media.provider)}/${esc(m.media.model)}</span><a class="btn-secondary" style="padding:4px 10px;font-size:12px;" href="${m.media.dataUrl}" download="orbe-image.png">⬇ Télécharger</a></div></div>`
@@ -3971,7 +4346,7 @@ function renderMessages() {
     return `<div class="msg assistant ${isLast ? "featured" : ""}">
       <div class="asst-row ${isLast ? "featured" : ""}">
         <div class="asst-orb" data-mode="${orbMode}" data-live="${isLast ? "1" : "0"}" data-size="${isLast ? "88" : "28"}"></div>
-        <div class="asst-body">${bodyHtml}${mediaHtml}${selfModHtml}${evolveHtml}${toolHtml}</div>
+        <div class="asst-body">${bodyHtml}${mediaHtml}${connectorHtml}${selfModHtml}${evolveHtml}${toolHtml}</div>
       </div>
       ${actions}
     </div>`;
@@ -4163,8 +4538,17 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
   try {
     const isCustomModel = String(selectedModel || "").startsWith("custom:");
     const lastUserObj = [...activeConv.messages].reverse().find((m) => m.role === "user");
-    const lastUserStr = typeof lastUserObj?.content === "string" ? lastUserObj.content : "";
+    const lastUserStr = typeof lastUserObj?.content === "string"
+      ? lastUserObj.content
+      : (Array.isArray(lastUserObj?.content) ? lastUserObj.content.map((p) => p.text || "").join(" ") : "");
     const autoEvolve = evolveModeOn || wantsSelfMod(lastUserStr);
+    const autoNewsWeb = toolDepth === 0 && isKnowledgeEnabled("live_news") && wantsLiveNews(lastUserStr);
+    const effectiveWebSearch = webSearchOn || autoNewsWeb;
+    if (autoNewsWeb && !webSearchOn) {
+      assistantMsg.meta = "📰 Recherche actualité en direct…";
+      if (liveMetaEl) liveMetaEl.textContent = assistantMsg.meta;
+      setOrbeState("thinking", "Recherche actualité…");
+    }
     const endpoint = isCustomModel ? "/api/selfmod" : "/api/chat";
     const reqPayload = {
       ...(isCustomModel ? { action: "custom_chat" } : {}),
@@ -4173,7 +4557,7 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
       model: selectedModel,
       style: activeStyle,
       extendedThinking,
-      webSearch: webSearchOn,
+      webSearch: effectiveWebSearch,
       evolveMode: autoEvolve,
       panelMode: panelModeOn,
       studyMode: studyModeOn,
@@ -4292,6 +4676,30 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
           await window.applyPendingSelfMods(msgIdx, true);
           return;
         }
+      }
+    }
+
+    // Connectors Pro execution ([[ORBE_CONNECTOR:{...}]]) — React/Rea, GitHub, Vercel, Supabase, Custom APIs
+    const connTags = extractOrbeTags(assistantMsg.content, "ORBE_CONNECTOR").filter((t) => t && t.connector);
+    if (connTags.length && toolDepth < 5) {
+      const canAutoRun = connTags.every((t) => isReadOnlyConnectorTag(t)) || isSkipConfirmEnabled();
+      if (canAutoRun) {
+        const results = [];
+        for (const ct of connTags) {
+          results.push(await executeConnectorTag(ct));
+        }
+        assistantMsg.connectorResults = results;
+        abortCtrl = null; pacerRaf = null;
+        renderMessages();
+        const report = results.map((r) => `[Connecteur ${r.connector}.${r.action || "run"} (${r.ok ? "OK" : "ERREUR"})]\n${JSON.stringify(r.data, null, 2).slice(0, 4500)}`).join("\n\n");
+        activeConv.messages.push({
+          role: "user",
+          content: `${report}\n\nSynthétise clairement ce résultat pour l'utilisateur (avec les liens si présents) et exécute l'étape suivante uniquement si la demande initiale n'est pas encore terminée.`
+        });
+        await runStream(buildPayloadMessages(), "", toolDepth + 1);
+        return;
+      } else {
+        assistantMsg.pendingConnectors = connTags;
       }
     }
 
@@ -4596,7 +5004,7 @@ $("loginForm").onsubmit = async (e) => {
     if (!res.ok) throw new Error(d.error || "Identifiants incorrects");
     $("password").value = "";
     showApp(d.user);
-    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConversations(), loadWorkspace()]);
+    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConnectorsAndKnowledge(), loadConversations(), loadWorkspace()]);
     startNewChat();
   } catch (err) {
     $("loginErr").textContent = err.message; $("loginErr").classList.remove("hidden");
@@ -5225,13 +5633,33 @@ function renderLearningView(root) {
     return;
   }
 
+  const packs = knowledgeState?.packs?.length ? knowledgeState.packs : DEFAULT_KNOWLEDGE_PACKS;
   root.innerHTML = `<div class="ws-shell">
     <div class="ws-top">
       <div>
-        <h2>🎓 Apprentissage</h2>
-        <p>Apprenez n'importe quel sujet étape par étape avec le Tuteur Socratique, des quiz interactifs, des flashcards et des panels visuels.</p>
+        <h2>🎓 Apprentissage &amp; Expertise Intégrée</h2>
+        <p>Activez les bases de connaissances expertes d'Orbe (Cybersécurité, Dev Senior, Actualité live, Programmes scolaires français toutes spécialités) ou créez un parcours personnalisé.</p>
       </div>
       <button type="button" class="btn-secondary" onclick="showChatView()">← Retour au chat</button>
+    </div>
+
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:8px;">🧠 Packs d'Expertise Intégrés d'Orbe (actifs automatiquement dans le chat)</div>
+    <div class="ws-grid" style="margin-bottom:18px;">
+      ${packs.map((p) => {
+        const on = isKnowledgeEnabled(p.id);
+        return `<div class="ws-card">
+          <div class="ws-card-head">
+            <div class="ws-card-title"><span>${esc(p.icon)}</span><span>${esc(p.name)}</span></div>
+            <label class="switch"><input type="checkbox" ${on ? "checked" : ""} onchange="wsToggleKnowledgePack('${p.id}', this.checked)"><span class="switch-track"></span></label>
+          </div>
+          <p class="ws-card-desc">${esc(p.description)}</p>
+          <div class="ws-meta">
+            <span class="ws-pill ${on ? "ok" : ""}">${on ? "Actif dans le chat" : "En pause"}</span>
+            <span class="ws-pill accent">${esc(p.badge || "Expert")}</span>
+          </div>
+          ${p.presets?.length ? `<div class="pack-chips">${p.presets.map((pr, pi) => `<button type="button" class="pack-chip" onclick="wsLaunchKnowledgePreset('${p.id}', ${pi})">▶ ${esc(pr.label)}</button>`).join("")}</div>` : ""}
+        </div>`;
+      }).join("")}
     </div>
 
     <form class="ws-form" onsubmit="event.preventDefault();wsCreateLearning()">
@@ -5265,6 +5693,39 @@ function renderLearningView(root) {
     </div>
   </div>`;
 }
+
+window.wsToggleKnowledgePack = async (packId, enabled) => {
+  knowledgeState.prefs.packs[packId] = Boolean(enabled);
+  renderWorkspaceView();
+  try {
+    const r = await api("/api/knowledge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ packId, enabled: Boolean(enabled) })
+    });
+    const d = await r.json();
+    if (d.packs) knowledgeState.packs = d.packs;
+    if (d.prefs) knowledgeState.prefs = d.prefs;
+    showOrbeToast(enabled ? "Pack d'expertise activé ✓" : "Pack d'expertise mis en pause");
+  } catch (e) {
+    showOrbeToast("Erreur de sauvegarde : " + e.message, "error");
+  }
+};
+
+window.wsLaunchKnowledgePreset = (packId, presetIdx) => {
+  const packs = knowledgeState?.packs?.length ? knowledgeState.packs : DEFAULT_KNOWLEDGE_PACKS;
+  const pack = packs.find((p) => p.id === packId);
+  const preset = pack?.presets?.[presetIdx];
+  if (!preset) return;
+  startNewChat();
+  if (packId === "live_news") {
+    webSearchOn = true;
+    $("webToggleBtn")?.classList.add("active");
+  }
+  $("prompt").value = preset.prompt;
+  resizePrompt();
+  sendMessage();
+};
 
 window.wsCreateLearning = async () => {
   const title = $("newLrnTitle")?.value.trim();
@@ -5523,20 +5984,121 @@ setInterval(() => {
   }
 }, 30_000);
 
-/* ---------- 5. GESTIONNAIRE DE PLUGINS ---------- */
+/* ---------- 5. GESTIONNAIRE DE PLUGINS & CONNECTEURS PRO ---------- */
 function renderPluginsView(root) {
+  const proBuiltins = connectorsState?.builtins || [];
+  const proCustom = connectorsState?.custom || [];
   const builtins = wsData.plugins?.builtins || [];
   const enabledMap = wsData.plugins?.enabledBuiltins || {};
   const custom = wsData.plugins?.custom || [];
+
+  const renderConnectorCard = (c) => {
+    const statusPill = c.connected
+      ? `<span class="ws-pill ok">${c.builtinReady ? "Prêt ✓" : `Connecté${c.username ? ` · @${esc(c.username)}` : c.projectRef ? ` · ${esc(c.projectRef)}` : " ✓"}`}</span>`
+      : `<span class="ws-pill">Non connecté</span>`;
+    let fieldsHtml = "";
+    if (c.id === "react") {
+      fieldsHtml = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn-primary" style="width:auto;padding:6px 12px;font-size:12px;" onclick="wsQuickProjectPrompt()">✨ Créer un projet React dans le chat</button>
+      </div>`;
+    } else if (c.id === "github") {
+      fieldsHtml = `<form class="conn-fields" onsubmit="event.preventDefault();wsSaveConnector('github')">
+        <div class="conn-fields-row">
+          <input id="connGhToken" class="ws-input" type="password" placeholder="${c.maskedToken ? `Token enregistré (${c.maskedToken}) — nouveau token…` : "Personal Access Token GitHub (ghp_… ou github_pat_…)"}">
+          <input id="connGhOwner" class="ws-input" value="${esc(c.owner || "")}" placeholder="Owner / org par défaut (optionnel)">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="submit" class="btn-primary" style="width:auto;padding:6px 12px;font-size:12px;">${c.connected ? "Mettre à jour" : "Connecter & Vérifier"}</button>
+          ${c.connected ? `<button type="button" class="btn-danger" style="padding:6px 10px;font-size:12px;" onclick="wsDisconnectConnector('github')">Déconnecter</button>` : ""}
+        </div>
+      </form>`;
+    } else if (c.id === "vercel") {
+      fieldsHtml = `<form class="conn-fields" onsubmit="event.preventDefault();wsSaveConnector('vercel')">
+        <div class="conn-fields-row">
+          <input id="connVcToken" class="ws-input" type="password" placeholder="${c.maskedToken ? `Token enregistré (${c.maskedToken}) — nouveau token…` : "Vercel API Token"}">
+          <input id="connVcTeam" class="ws-input" value="${esc(c.teamId || "")}" placeholder="Team ID (optionnel)">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="submit" class="btn-primary" style="width:auto;padding:6px 12px;font-size:12px;">${c.connected ? "Mettre à jour" : "Connecter & Vérifier"}</button>
+          ${c.connected ? `<button type="button" class="btn-danger" style="padding:6px 10px;font-size:12px;" onclick="wsDisconnectConnector('vercel')">Déconnecter</button>` : ""}
+        </div>
+      </form>`;
+    } else if (c.id === "supabase") {
+      fieldsHtml = `<form class="conn-fields" onsubmit="event.preventDefault();wsSaveConnector('supabase')">
+        <input id="connSbAccess" class="ws-input" type="password" placeholder="${c.maskedAccessToken ? `Access Token (${c.maskedAccessToken}) — sbp_…` : "Access Token Management API (sbp_… — pour projets & SQL)"}">
+        <div class="conn-fields-row">
+          <input id="connSbUrl" class="ws-input" type="url" value="${esc(c.projectUrl || "")}" placeholder="URL Projet (https://xxx.supabase.co)">
+          <input id="connSbKey" class="ws-input" type="password" placeholder="${c.maskedApiKey ? `Clé API (${c.maskedApiKey})` : "Clé API anon / service_role (optionnel)"}">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="submit" class="btn-primary" style="width:auto;padding:6px 12px;font-size:12px;">${c.connected ? "Mettre à jour" : "Connecter & Vérifier"}</button>
+          ${c.connected ? `<button type="button" class="btn-danger" style="padding:6px 10px;font-size:12px;" onclick="wsDisconnectConnector('supabase')">Déconnecter</button>` : ""}
+        </div>
+      </form>`;
+    }
+
+    return `<div class="ws-card">
+      <div class="ws-card-head">
+        <div class="ws-card-title"><span>${esc(c.icon)}</span><span>${esc(c.name)}</span></div>
+        <label class="switch"><input type="checkbox" ${c.enabled ? "checked" : ""} ${!c.connected ? "disabled" : ""} onchange="wsToggleConnector('${c.id}', this.checked)"><span class="switch-track"></span></label>
+      </div>
+      <p class="ws-card-desc">${esc(c.description)}</p>
+      <div class="ws-meta">
+        ${statusPill}
+        <span class="ws-pill accent">${esc(c.category)}</span>
+      </div>
+      ${fieldsHtml}
+    </div>`;
+  };
+
   root.innerHTML = `<div class="ws-shell">
     <div class="ws-top">
       <div>
-        <h2>🧩 Gestionnaire de Plugins</h2>
-        <p>Activez les outils intégrés d'Orbe ou créez vos propres extensions (instructions métier &amp; webhooks HTTPS).</p>
+        <h2>🧩 Plugins &amp; Connecteurs de Création de Projets</h2>
+        <p>Connectez <strong>React (Rea)</strong>, <strong>GitHub</strong>, <strong>Vercel</strong>, <strong>Supabase</strong> ou vos propres API pour qu'Orbe crée, pousse, configure et déploie vos projets directement depuis le chat.</p>
       </div>
       <button type="button" class="btn-secondary" onclick="showChatView()">← Retour au chat</button>
     </div>
 
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:8px;">🚀 Connecteurs Pro (Création de projets, Git, Base de données &amp; Déploiement)</div>
+    <div class="ws-grid" style="margin-bottom:18px;">
+      ${proBuiltins.map(renderConnectorCard).join("")}
+    </div>
+
+    <form class="ws-form" onsubmit="event.preventDefault();wsSaveCustomConnector()">
+      <div style="font-size:13.5px;font-weight:600;">🔌 Ajouter un connecteur API authentifié (Stripe, Notion, Linear, Slack, API métier…)</div>
+      <div class="ws-form-row">
+        <input id="ccIcon" class="ws-input" style="width:68px;text-align:center;" value="🔌" maxlength="4">
+        <input id="ccName" class="ws-input" style="flex:1;min-width:170px;" placeholder="Nom (ex : Notion, Stripe, Linear…)" required>
+        <input id="ccBaseUrl" class="ws-input" type="url" style="flex:2;min-width:210px;" placeholder="Base URL HTTPS (ex : https://api.notion.com/v1)" required>
+      </div>
+      <div class="ws-form-row">
+        <input id="ccAuthHeader" class="ws-input" style="width:160px;" value="Authorization" placeholder="Header auth">
+        <input id="ccAuthPrefix" class="ws-input" style="width:130px;" value="Bearer " placeholder="Préfixe">
+        <input id="ccToken" class="ws-input" type="password" style="flex:1;min-width:180px;" placeholder="Clé API / Token (stocké chiffré côté serveur)">
+      </div>
+      <input id="ccDesc" class="ws-input" placeholder="Description pour le chatbot (ex : Créer des pages Notion ou factures Stripe)">
+      <div style="display:flex;justify-content:flex-end;"><button type="submit" class="btn-primary" style="width:auto;">＋ Enregistrer le connecteur</button></div>
+    </form>
+
+    ${proCustom.length ? `<div class="ws-grid" style="margin-bottom:18px;">
+      ${proCustom.map((c) => `<div class="ws-card">
+        <div class="ws-card-head">
+          <div class="ws-card-title"><span>${esc(c.icon || "🔌")}</span><span>${esc(c.name)}</span></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <label class="switch"><input type="checkbox" ${c.enabled ? "checked" : ""} onchange="wsToggleConnector('${c.id}', this.checked)"><span class="switch-track"></span></label>
+            <button type="button" class="mini-act del" onclick="wsDisconnectConnector('${c.id}')">×</button>
+          </div>
+        </div>
+        <p class="ws-card-desc">${esc(c.description || c.baseUrl)}</p>
+        <div class="ws-meta">
+          <span class="ws-pill accent">${esc(c.baseUrl)}</span>
+          ${c.maskedToken ? `<span class="ws-pill ok">Clé ${esc(c.maskedToken)}</span>` : ""}
+        </div>
+      </div>`).join("")}
+    </div>` : ""}
+
+    <div style="font-size:13.5px;font-weight:700;margin:14px 0 8px;">🧰 Outils intégrés &amp; Webhooks rapides</div>
     <div class="ws-grid">
       ${builtins.map((p) => {
         const on = Boolean(enabledMap[p.id]);
@@ -5544,7 +6106,7 @@ function renderPluginsView(root) {
         return `<div class="ws-card">
           <div class="ws-card-head">
             <div class="ws-card-title"><span>${esc(p.icon)}</span><span>${esc(p.name)}</span></div>
-            <label class="switch"><input type="checkbox" ${on ? "checked" : ""} onchange="wsToggleBuiltinPlugin('${p.id}', this.checked)"><span class="slider"></span></label>
+            <label class="switch"><input type="checkbox" ${on ? "checked" : ""} onchange="wsToggleBuiltinPlugin('${p.id}', this.checked)"><span class="switch-track"></span></label>
           </div>
           <p class="ws-card-desc">${esc(p.description)}</p>
           <div class="ws-meta" style="justify-content:space-between;">
@@ -5556,7 +6118,7 @@ function renderPluginsView(root) {
     </div>
 
     <form class="ws-form" onsubmit="event.preventDefault();wsCreateCustomPlugin()">
-      <div style="font-size:13.5px;font-weight:600;">＋ Créer un plugin personnalisé</div>
+      <div style="font-size:13.5px;font-weight:600;">＋ Créer un plugin prompt / webhook léger</div>
       <div class="ws-form-row">
         <input id="plgIcon" class="ws-input" style="width:70px;text-align:center;" value="⚡" maxlength="4">
         <input id="plgName" class="ws-input" style="flex:1;min-width:180px;" placeholder="Nom du plugin (ex : Traducteur Pro, CRM Webhook…)" required>
@@ -5573,7 +6135,7 @@ function renderPluginsView(root) {
         <div class="ws-card-head">
           <div class="ws-card-title"><span>${esc(p.icon || "🧩")}</span><span>${esc(p.name)}</span></div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <label class="switch"><input type="checkbox" ${p.enabled ? "checked" : ""} onchange="wsToggleCustomPlugin('${p.id}', this.checked)"><span class="slider"></span></label>
+            <label class="switch"><input type="checkbox" ${p.enabled ? "checked" : ""} onchange="wsToggleCustomPlugin('${p.id}', this.checked)"><span class="switch-track"></span></label>
             <button type="button" class="mini-act del" onclick="wsDeleteCustomPlugin('${p.id}')">×</button>
           </div>
         </div>
@@ -5586,6 +6148,103 @@ function renderPluginsView(root) {
     </div>` : ""}
   </div>`;
 }
+
+window.wsQuickProjectPrompt = () => {
+  startNewChat();
+  $("prompt").value = "Crée un projet React moderne (template react-vite) pour un tableau de bord de gestion de tâches avec aperçu interactif, prêt à pousser sur GitHub et déployer sur Vercel.";
+  resizePrompt();
+  sendMessage();
+};
+
+window.wsSaveConnector = async (id) => {
+  const payload = { action: "save_connector", id };
+  if (id === "github") {
+    payload.token = $("connGhToken")?.value.trim() || "";
+    payload.owner = $("connGhOwner")?.value.trim() || "";
+  } else if (id === "vercel") {
+    payload.token = $("connVcToken")?.value.trim() || "";
+    payload.teamId = $("connVcTeam")?.value.trim() || "";
+  } else if (id === "supabase") {
+    payload.accessToken = $("connSbAccess")?.value.trim() || "";
+    payload.projectUrl = $("connSbUrl")?.value.trim() || "";
+    payload.apiKey = $("connSbKey")?.value.trim() || "";
+  }
+  try {
+    showOrbeToast(`Vérification de ${id}…`);
+    const r = await api("/api/connectors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    if (d.connectors) connectorsState = d.connectors;
+    renderWorkspaceView();
+    showOrbeToast(d.message || `${id} connecté ✓`);
+  } catch (e) {
+    showOrbeToast(`Erreur ${id} : ${e.message}`, "error");
+  }
+};
+
+window.wsSaveCustomConnector = async () => {
+  const payload = {
+    action: "save_connector",
+    id: "custom",
+    icon: $("ccIcon")?.value.trim() || "🔌",
+    name: $("ccName")?.value.trim() || "",
+    baseUrl: $("ccBaseUrl")?.value.trim() || "",
+    authHeader: $("ccAuthHeader")?.value.trim() || "Authorization",
+    authPrefix: $("ccAuthPrefix")?.value ?? "Bearer ",
+    token: $("ccToken")?.value.trim() || "",
+    description: $("ccDesc")?.value.trim() || ""
+  };
+  try {
+    const r = await api("/api/connectors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    if (d.connectors) connectorsState = d.connectors;
+    renderWorkspaceView();
+    showOrbeToast(d.message || "Connecteur ajouté ✓");
+  } catch (e) {
+    showOrbeToast(`Erreur : ${e.message}`, "error");
+  }
+};
+
+window.wsToggleConnector = async (id, enabled) => {
+  try {
+    const r = await api("/api/connectors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_connector", id, enabled: Boolean(enabled) })
+    });
+    const d = await r.json();
+    if (d.connectors) connectorsState = d.connectors;
+    renderWorkspaceView();
+  } catch (e) {
+    showOrbeToast(`Erreur : ${e.message}`, "error");
+  }
+};
+
+window.wsDisconnectConnector = async (id) => {
+  if (!confirm(`Déconnecter / supprimer le connecteur « ${id} » ?`)) return;
+  try {
+    const r = await api("/api/connectors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete_connector", id })
+    });
+    const d = await r.json();
+    if (d.connectors) connectorsState = d.connectors;
+    renderWorkspaceView();
+    showOrbeToast(`Connecteur « ${id} » déconnecté`);
+  } catch (e) {
+    showOrbeToast(`Erreur : ${e.message}`, "error");
+  }
+};
 
 window.wsToggleBuiltinPlugin = async (builtinId, enabled) => {
   const r = await api("/api/workspace/plugins", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ builtinId, enabled }) });
@@ -5637,7 +6296,7 @@ window.wsTestPlugin = async (id) => {
     if (!res.ok) { showLogin(); return; }
     const d = await res.json();
     showApp(d.user);
-    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConversations(), loadWorkspace()]);
+    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConnectorsAndKnowledge(), loadConversations(), loadWorkspace()]);
     startNewChat();
   } catch {
     showLogin("Serveur temporairement injoignable");

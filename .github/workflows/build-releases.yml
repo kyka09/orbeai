@@ -162,6 +162,12 @@ jobs:
           hdiutil create -volname "Orbe Pro macOS" -srcfolder dmg-stage -ov -format UDZO "$GITHUB_WORKSPACE/dist/Orbe-AI-macOS-SwiftUI.dmg"
           rm -rf dmg-stage
 
+      - name: Build Universal macOS OrbeBridge App & DMG (Hardened Runtime)
+        run: |
+          chmod +x apps/macos-bridge/build.sh
+          ./apps/macos-bridge/build.sh "$GITHUB_WORKSPACE/macos-bridge-out"
+          cp "$GITHUB_WORKSPACE/macos-bridge-out/Orbe-AI-macOS.dmg" "$GITHUB_WORKSPACE/dist/Orbe-AI-macOS.dmg"
+
       - name: Package SwiftUI source ZIP
         run: |
           (cd apps && zip -qr "$GITHUB_WORKSPACE/dist/Orbe-iOS-SwiftUI.zip" apple -x "apple/build-*/*" "apple/*.xcodeproj/*")
@@ -193,6 +199,7 @@ jobs:
             cp artifacts/apple-dist/* release-assets/
           fi
           cp releases/orbe-ios.mobileconfig release-assets/Orbe-iOS.mobileconfig
+          cp scripts/install-macos-tahoe.sh release-assets/install-macos-tahoe.sh
           ls -lh release-assets/
 
       - name: Create or update GitHub Release
