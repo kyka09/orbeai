@@ -1471,6 +1471,7 @@
                     <span class="model-opt-top"><span>🎬 Orbe Vidéo</span><span class="check-mark hidden">✓</span></span>
                     <span class="model-opt-desc">Génération vidéo · Gemini Veo · NVIDIA SVD · Flux Motion</span>
                   </button>
+                  <div id="customModelsSlot"></div>
                 </div>
 
                 <button type="button" class="model-btn" id="modelBtn" aria-label="Choisir le modèle">
@@ -1543,6 +1544,8 @@
         <button type="button" class="stab-btn active" data-stab="general">Général</button>
         <button type="button" class="stab-btn" data-stab="persona">Personnalisation &amp; Mémoire</button>
         <button type="button" class="stab-btn" data-stab="models">Modèles &amp; Routage</button>
+        <button type="button" class="stab-btn" data-stab="security">🛡️ Sécurité</button>
+        <button type="button" class="stab-btn" data-stab="selfmod">🧬 Auto-modification</button>
         <button type="button" class="stab-btn" data-stab="usage">Utilisation</button>
         <button type="button" class="stab-btn" data-stab="data">Données &amp; Confidentialité</button>
         <button type="button" class="stab-btn" data-stab="shortcuts">Raccourcis clavier</button>
@@ -1710,9 +1713,90 @@
         <div class="s-row">
           <div>
             <div class="s-label">Auto-évolution du proxy en direct</div>
-            <div class="s-desc" id="evolveStatusDesc">Activez 🧬 Évoluer dans le chat pour ajouter des modèles, fournisseurs ou règles sans redéployer.</div>
+            <div class="s-desc" id="evolveStatusDesc">Demandez directement à Orbe dans le chat d'ajouter un modèle, un fournisseur ou une fonctionnalité.</div>
           </div>
           <button type="button" class="btn-secondary" id="resetProxyBtn">Réinitialiser le proxy</button>
+        </div>
+      </div>
+
+      <!-- TAB: SÉCURITÉ (Confirmations & Mode Admin macOS) -->
+      <div class="settings-pane hidden" data-spane="security">
+        <div class="s-row">
+          <div>
+            <div class="s-label">Désactiver la confirmation automatique</div>
+            <div class="s-desc">Quand activé, Orbe exécute directement sans demander de confirmation : les actions système Mac (<code>write_file</code>, <code>run_shell</code>, <code>run_admin</code>), les auto-modifications de code/extensions et les évolutions du proxy.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="setSkipActionConfirm"><span class="switch-track"></span></label>
+        </div>
+
+        <div class="s-row">
+          <div>
+            <div class="s-label" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Mode Admin (session macOS <code>sudo</code>)</span>
+              <span class="ws-pill" id="macAdminStatusPill">Inactif</span>
+            </div>
+            <div class="s-desc" id="macAdminStatusDesc">Demande votre mot de passe administrateur macOS une seule fois à l'activation, puis conserve les droits administrateur jusqu'à la fermeture d'Orbe AI ou l'arrêt de l'ordinateur. Aucun mot de passe n'est enregistré sur disque.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="setMacAdminMode"><span class="switch-track"></span></label>
+        </div>
+
+        <div id="macAdminBrowserNotice" class="hidden" style="padding:12px 14px;border-radius:12px;background:var(--sidebar);border:1px solid var(--border);font-size:12.5px;color:var(--text-2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span>Le <strong>Mode Admin macOS</strong> nécessite l'application macOS native Orbe AI (v2.6.0+).</span>
+          <button type="button" class="btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="closeModals();openDownloadModal();">Télécharger Orbe macOS (.dmg)</button>
+        </div>
+
+        <div class="s-row" style="border-bottom:none;padding-bottom:0;">
+          <div>
+            <div class="s-label">Accès complet au disque macOS</div>
+            <div class="s-desc" id="macFdaStatusDesc">Permet à Orbe AI macOS de lire et modifier vos dossiers protégés (Bureau, Documents, Téléchargements).</div>
+          </div>
+          <button type="button" class="btn-secondary" id="openFdaSettingsBtn" style="padding:7px 12px;font-size:12.5px;">Réglages Système</button>
+        </div>
+      </div>
+
+      <!-- TAB: AUTO-MODIFICATION (Code, Extensions, Modèles IA, Rollback) -->
+      <div class="settings-pane hidden" data-spane="selfmod">
+        <div class="s-row">
+          <div>
+            <div class="s-label">Application automatique sans confirmation</div>
+            <div class="s-desc">Quand activé, Orbe applique immédiatement ses modifications de code, extensions et nouveaux modèles dès que vous le demandez dans un prompt.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="setAutoApplySelfMod"><span class="switch-track"></span></label>
+        </div>
+        <div class="s-row col">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="s-label">Extensions &amp; modules de code actifs</div>
+              <div class="s-desc">Modules CSS/JS créés par Orbe, synchronisés sur tous vos appareils. Ajoutez <code>?safemode=1</code> à l'URL pour tout désactiver temporairement.</div>
+            </div>
+            <button type="button" class="btn-secondary" id="refreshSelfModBtn" style="padding:6px 11px;font-size:12.5px;">↻ Actualiser</button>
+          </div>
+          <div class="mem-list" id="selfModExtList"></div>
+        </div>
+        <div class="s-row col">
+          <div class="s-label">Modèles IA personnalisés ajoutés par Orbe</div>
+          <div class="mem-list" id="selfModModelsList"></div>
+        </div>
+        <div class="s-row col">
+          <div class="s-label">Fournisseurs IA personnalisés</div>
+          <div class="mem-list" id="selfModProvidersList"></div>
+        </div>
+        <div class="s-row col">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="s-label">Sauvegardes du code source (<code>index.html</code>)</div>
+              <div class="s-desc">Sauvegarde automatique avant chaque modification directe. Mode secours : <code>/?factory=1</code>.</div>
+            </div>
+            <button type="button" class="btn-secondary" id="restoreFactoryBtn" style="padding:6px 11px;font-size:12.5px;">Restaurer version GitHub</button>
+          </div>
+          <div class="mem-list" id="selfModBackupsList"></div>
+        </div>
+        <div class="s-row col" style="border-bottom:none;padding-bottom:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div class="s-label">Historique des auto-modifications</div>
+            <button type="button" class="btn-danger" id="resetAllSelfModBtn" style="padding:6px 11px;font-size:12.5px;">Tout réinitialiser</button>
+          </div>
+          <div class="mem-list" id="selfModHistoryList"></div>
         </div>
       </div>
 
@@ -2145,7 +2229,7 @@ const STYLE_NAMES = { normal: "Normal", concise: "Concis", detailed: "Détaillé
 let userSettings = {
   displayName: "root", language: "auto", style: "normal", customInstructions: "",
   memoryEnabled: true, memories: [], defaultModel: "auto", extendedThinking: false,
-  webSearch: false, temperature: 0.7, maxTokens: 4096, fontFamily: "sans",
+  webSearch: false, skipActionConfirm: false, temperature: 0.7, maxTokens: 4096, fontFamily: "sans",
   enterToSend: true, streamSpeed: "smooth", soundOnDone: false
 };
 let activeProviders = [];
@@ -2332,14 +2416,25 @@ document.addEventListener("click", (e) => {
   }
 });
 
+function getModelLabel(m) {
+  if (MODEL_NAMES[m]) return MODEL_NAMES[m];
+  if (String(m || "").startsWith("custom:")) {
+    const cid = m.slice(7);
+    const found = (selfModState?.customModels || []).find((x) => x.id === cid);
+    if (found) return found.label || found.id;
+  }
+  return null;
+}
+
 function setSelectedModel(m) {
-  selectedModel = MODEL_NAMES[m] ? m : "auto";
+  const lbl = getModelLabel(m);
+  selectedModel = lbl ? m : "auto";
   localStorage.setItem("orbe_model", selectedModel);
-  $("modelLabel").textContent = MODEL_NAMES[selectedModel];
+  $("modelLabel").textContent = getModelLabel(selectedModel) || "Orbe Auto";
   document.querySelectorAll("#modelMenu .model-opt").forEach((opt) => {
     const isAct = opt.dataset.model === selectedModel;
     opt.classList.toggle("active", isAct);
-    opt.querySelector(".check-mark").classList.toggle("hidden", !isAct);
+    opt.querySelector(".check-mark")?.classList.toggle("hidden", !isAct);
   });
 }
 setSelectedModel(selectedModel);
@@ -2459,6 +2554,8 @@ function openSettings(tab = "general") {
   document.querySelectorAll("[data-spane]").forEach((p) => p.classList.toggle("hidden", p.dataset.spane !== tab));
   if (tab === "usage") loadUsageTab();
   if (tab === "models") loadEvolveStatus();
+  if (tab === "security") refreshSecurityTab();
+  if (tab === "selfmod") loadSelfMod(true);
 }
 function closeModals() {
   $("settingsModal").classList.add("hidden");
@@ -2595,7 +2692,7 @@ function renderDownloadPlatform(os) {
         </div>
       </div>
       <ul class="dl-list">
-        <li>Application dédiée macOS (Intel &amp; Apple Silicon via Rosetta 2) avec fenêtre sans bordure et icône lavande</li>
+        <li>Application native universelle macOS (Apple Silicon &amp; Intel) avec Mode Admin de session, fenêtre sans bordure et icône lavande</li>
         <li>Accès disque dur local complet &amp; commandes système avec validation Touch ID</li>
         <li><strong>Installation :</strong> ouvrez le fichier <code>.dmg</code> puis glissez <strong>Orbe AI</strong> dans <em>Applications</em></li>
       </ul>`;
@@ -3026,33 +3123,28 @@ window.renameConversation = async (id) => {
 $("headerTitleBtn").onclick = () => { if (activeConv?.id) window.renameConversation(activeConv.id); };
 
 /* ==========================================================================
-   MACOS NATIVE DISK & SYSTEM BRIDGE
+   MACOS NATIVE DISK & SYSTEM BRIDGE + SECURITY ADMIN SESSION
    ========================================================================== */
-let macInfo = null, macAgentEnabled = true;
-const MAC_SYSTEM_PROMPT = () => `Tu tournes dans l'application macOS native Orbe AI sur le Mac "${macInfo?.host || "Mac"}" (utilisateur: ${macInfo?.user || ""}, dossier perso: ${macInfo?.home || "~"}).
-Tu as un accès réel au disque dur et au système macOS via une balise JSON sur UNE seule ligne (n'en mets qu'une par réponse si tu as besoin d'un outil) :
-- Lister un dossier : [[ORBE_TOOL:{"action":"list_dir","path":"/chemin"}]]
-- Lire un fichier : [[ORBE_TOOL:{"action":"read_file","path":"/chemin/fichier"}]]
-- Chercher des fichiers : [[ORBE_TOOL:{"action":"search_files","root":"~","query":"mot"}]]
-- Écrire un fichier : [[ORBE_TOOL:{"action":"write_file","path":"/chemin/fichier","content":"..."}]]
-- Exécuter une commande zsh : [[ORBE_TOOL:{"action":"run_shell","cmd":"ls -la ~"}]]
-- Commande admin (Touch ID) : [[ORBE_TOOL:{"action":"run_admin","cmd":"..."}]]
-Utilise ces outils uniquement quand l'utilisateur demande d'accéder à ses fichiers, son disque ou son Mac. Sinon réponds normalement.`;
+let macInfo = null, macAgentEnabled = true, macAdminSessionActive = false;
 
-async function initMacBridge() {
-  if (!window.orbeMac?.isMacApp) return;
-  document.body.classList.add("mac-app");
-  const res = await window.orbeMac.call("ping").catch(() => null);
-  if (!res?.ok) return;
-  macInfo = res.data;
+function isSkipConfirmEnabled() {
+  return Boolean(userSettings.skipActionConfirm || selfModState?.autoApply || localStorage.getItem("orbe_skip_confirm") === "1");
+}
+
+function updateMacChipUI() {
   const chip = $("macChip");
+  if (!chip || !window.orbeMac?.isMacApp || !macInfo) return;
   chip.classList.remove("hidden");
-  if (macInfo.fullDiskAccess) {
-    chip.innerHTML = `<span class="mac-dot"></span>Disque complet`;
+  if (macAdminSessionActive) {
+    chip.innerHTML = `<span class="mac-dot" style="background:var(--danger);"></span>🛡️ Mode Admin`;
+    chip.title = "Mode Admin macOS actif jusqu'à la fermeture — cliquer pour gérer dans Sécurité";
+    chip.onclick = () => openSettings("security");
+  } else if (macInfo.fullDiskAccess) {
+    chip.innerHTML = `<span class="mac-dot ${macAgentEnabled ? "" : "warn"}"></span>${macAgentEnabled ? "Disque complet" : "Accès Mac en pause"}`;
     chip.title = `Accès complet au disque actif (${macInfo.home})`;
     chip.onclick = () => {
       macAgentEnabled = !macAgentEnabled;
-      chip.innerHTML = `<span class="mac-dot ${macAgentEnabled ? "" : "warn"}"></span>${macAgentEnabled ? "Disque complet" : "Accès Mac en pause"}`;
+      updateMacChipUI();
     };
   } else {
     chip.innerHTML = `<span class="mac-dot warn"></span>Activer accès complet`;
@@ -3061,17 +3153,555 @@ async function initMacBridge() {
   }
 }
 
+async function refreshSecurityTab() {
+  const skipEl = $("setSkipActionConfirm");
+  if (skipEl) skipEl.checked = isSkipConfirmEnabled();
+  const autoEl = $("setAutoApplySelfMod");
+  if (autoEl) autoEl.checked = isSkipConfirmEnabled();
+
+  const adminToggle = $("setMacAdminMode");
+  const pill = $("macAdminStatusPill");
+  const desc = $("macAdminStatusDesc");
+  const notice = $("macAdminBrowserNotice");
+  const fdaBtn = $("openFdaSettingsBtn");
+  const fdaDesc = $("macFdaStatusDesc");
+
+  if (!window.orbeMac?.isMacApp) {
+    if (adminToggle) { adminToggle.checked = false; adminToggle.disabled = true; }
+    if (pill) { pill.textContent = "App macOS requise"; pill.className = "ws-pill"; }
+    if (notice) notice.classList.remove("hidden");
+    if (fdaBtn) fdaBtn.disabled = true;
+    return;
+  }
+
+  if (notice) notice.classList.add("hidden");
+  if (fdaBtn) fdaBtn.disabled = false;
+  if (adminToggle) adminToggle.disabled = false;
+
+  const st = await window.orbeMac.call("admin_status").catch(() => null);
+  if (st?.ok && st.data) {
+    macAdminSessionActive = Boolean(st.data.adminSessionActive);
+  }
+  if (adminToggle) adminToggle.checked = macAdminSessionActive;
+  if (pill) {
+    pill.textContent = macAdminSessionActive ? "Actif (root · jusqu'à fermeture)" : "Inactif";
+    pill.className = macAdminSessionActive ? "ws-pill ok" : "ws-pill";
+  }
+  if (desc) {
+    desc.textContent = macAdminSessionActive
+      ? "Session administrateur active en mémoire : toutes les commandes privilégiées s'exécutent sans redemander de mot de passe jusqu'à la fermeture d'Orbe AI ou l'arrêt du Mac."
+      : "Demande votre mot de passe administrateur macOS une seule fois à l'activation, puis conserve les droits administrateur jusqu'à la fermeture d'Orbe AI ou l'arrêt de l'ordinateur. Aucun mot de passe n'est enregistré sur disque.";
+  }
+  if (fdaDesc && macInfo) {
+    fdaDesc.textContent = macInfo.fullDiskAccess
+      ? `Accès complet au disque actif (${macInfo.home}).`
+      : "Non accordé — ouvrez Réglages Système → Confidentialité et sécurité → Accès complet au disque → Orbe AI.";
+  }
+  updateMacChipUI();
+}
+
+$("setSkipActionConfirm").onchange = async (e) => {
+  const on = Boolean(e.target.checked);
+  localStorage.setItem("orbe_skip_confirm", on ? "1" : "0");
+  userSettings.skipActionConfirm = on;
+  persistSettings({ skipActionConfirm: on });
+  await window.selfModQuickAction({ action: "set_options", autoApply: on });
+  refreshSecurityTab();
+};
+
+$("setMacAdminMode").onchange = async (e) => {
+  const want = Boolean(e.target.checked);
+  const toggle = e.target;
+  if (!window.orbeMac?.isMacApp) {
+    toggle.checked = false;
+    showOrbeToast("Le Mode Admin nécessite l'application native macOS Orbe AI.", "error");
+    return;
+  }
+  toggle.disabled = true;
+  try {
+    if (want) {
+      showOrbeToast("Demande d'authentification administrateur macOS…");
+      const res = await window.orbeMac.call("enable_admin_session");
+      if (!res?.ok) throw new Error(res?.error || "Authentification administrateur annulée ou refusée");
+      macAdminSessionActive = true;
+      showOrbeToast("🛡️ Mode Admin activé jusqu'à la fermeture d'Orbe AI");
+    } else {
+      await window.orbeMac.call("disable_admin_session");
+      macAdminSessionActive = false;
+      showOrbeToast("Mode Admin désactivé (session root arrêtée)");
+    }
+  } catch (err) {
+    macAdminSessionActive = false;
+    toggle.checked = false;
+    showOrbeToast(`Mode Admin : ${err.message}`, "error");
+  } finally {
+    toggle.disabled = false;
+    refreshSecurityTab();
+  }
+};
+
+$("openFdaSettingsBtn").onclick = () => {
+  if (window.orbeMac?.isMacApp) window.orbeMac.call("open_fda_settings");
+};
+
+const MAC_SYSTEM_PROMPT = () => `Tu tournes dans l'application macOS native Orbe AI sur le Mac "${macInfo?.host || "Mac"}" (utilisateur: ${macInfo?.user || ""}, dossier perso: ${macInfo?.home || "~"}).
+${macAdminSessionActive ? "🛡️ MODE ADMIN SESSION ACTIF : la session privilégiée root est déjà déverrouillée jusqu'à la fermeture de l'application (run_admin s'exécute directement sans redemander de mot de passe sudo)." : "Mode Admin session inactif (run_admin demandera une confirmation macOS si besoin)."}
+Tu as un accès réel au disque dur et au système macOS via une balise JSON sur UNE seule ligne (n'en mets qu'une par réponse si tu as besoin d'un outil) :
+- Lister un dossier : [[ORBE_TOOL:{"action":"list_dir","path":"/chemin"}]]
+- Lire un fichier : [[ORBE_TOOL:{"action":"read_file","path":"/chemin/fichier"}]]
+- Chercher des fichiers : [[ORBE_TOOL:{"action":"search_files","root":"~","query":"mot"}]]
+- Écrire un fichier : [[ORBE_TOOL:{"action":"write_file","path":"/chemin/fichier","content":"..."}]]
+- Exécuter une commande zsh : [[ORBE_TOOL:{"action":"run_shell","cmd":"ls -la ~"}]]
+- Commande admin (root / sudo) : [[ORBE_TOOL:{"action":"run_admin","cmd":"..."}]]
+Utilise ces outils uniquement quand l'utilisateur demande d'accéder à ses fichiers, son disque ou son Mac. Sinon réponds normalement.`;
+
+async function initMacBridge() {
+  if (!window.orbeMac?.isMacApp) return;
+  document.body.classList.add("mac-app");
+  const res = await window.orbeMac.call("ping").catch(() => null);
+  if (!res?.ok) return;
+  macInfo = res.data;
+  macAdminSessionActive = Boolean(res.data?.adminSessionActive);
+  updateMacChipUI();
+}
+
 function parseOrbeTool(text) {
   const m = String(text || "").match(/\[\[ORBE_TOOL:(\{[\s\S]*?\})\]\]/);
   if (!m) return null;
   try { return JSON.parse(m[1]); } catch { return null; }
 }
 
-function parseOrbeEvolve(text) {
-  const m = String(text || "").match(/\[\[ORBE_EVOLVE:(\{[\s\S]*?\})\]\]/);
-  if (!m) return null;
-  try { return JSON.parse(m[1]); } catch { return null; }
+function extractOrbeTags(text, tagName) {
+  const s = String(text || "");
+  const prefix = `[[${tagName}:`;
+  const results = [];
+  let pos = 0;
+  while (true) {
+    const start = s.indexOf(prefix, pos);
+    if (start === -1) break;
+    const jsonStart = s.indexOf("{", start + prefix.length);
+    if (jsonStart === -1) break;
+    let depth = 0, inStr = false, escaped = false, end = -1;
+    for (let i = jsonStart; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) {
+        if (escaped) { escaped = false; }
+        else if (ch === "\\") { escaped = true; }
+        else if (ch === '"') { inStr = false; }
+      } else {
+        if (ch === '"') inStr = true;
+        else if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) { end = i; break; }
+        }
+      }
+    }
+    if (end === -1) break;
+    const rawJson = s.slice(jsonStart, end + 1);
+    try { results.push(JSON.parse(rawJson)); } catch {}
+    const closeIdx = s.indexOf("]]", end + 1);
+    pos = closeIdx !== -1 ? closeIdx + 2 : end + 1;
+  }
+  return results;
 }
+
+function stripOrbeTags(text) {
+  let s = String(text || "");
+  for (const tagName of ["ORBE_SELFMOD", "ORBE_EVOLVE", "ORBE_PLUGIN", "ORBE_TOOL"]) {
+    const prefix = `[[${tagName}:`;
+    let out = "", pos = 0;
+    while (true) {
+      const start = s.indexOf(prefix, pos);
+      if (start === -1) { out += s.slice(pos); break; }
+      out += s.slice(pos, start);
+      const jsonStart = s.indexOf("{", start + prefix.length);
+      if (jsonStart === -1) { pos = start + prefix.length; continue; }
+      let depth = 0, inStr = false, escaped = false, end = -1;
+      for (let i = jsonStart; i < s.length; i++) {
+        const ch = s[i];
+        if (inStr) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inStr = false;
+        } else {
+          if (ch === '"') inStr = true;
+          else if (ch === "{") depth++;
+          else if (ch === "}") { depth--; if (depth === 0) { end = i; break; } }
+        }
+      }
+      if (end === -1) { out += s.slice(start); break; }
+      const closeIdx = s.indexOf("]]", end + 1);
+      pos = closeIdx !== -1 ? closeIdx + 2 : end + 1;
+    }
+    s = out;
+  }
+  return s.trim();
+}
+
+function parseOrbeEvolve(text) {
+  return extractOrbeTags(text, "ORBE_EVOLVE")[0] || null;
+}
+
+/* ==========================================================================
+   ORBE SELF-MODIFICATION ENGINE v2 (Live Extensions, Source Patch, Custom AI Models)
+   ========================================================================== */
+const SAFE_MODE = new URLSearchParams(location.search).get("safemode") === "1";
+let selfModState = { autoApply: false, customSystemPrompt: "", extensions: [], customModels: [], customProviders: {}, history: [] };
+let selfModBackups = [];
+let selfModMeta = { builtinProviders: [], builtinCombos: [], githubSyncConfigured: false };
+let selfModRuntimeErrors = {};
+const customSlashCommands = new Map();
+
+function showOrbeToast(message, kind = "info") {
+  let host = $("orbeToastHost");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "orbeToastHost";
+    host.style.cssText = "position:fixed;bottom:20px;right:18px;z-index:120;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 24px));pointer-events:none;";
+    document.body.appendChild(host);
+  }
+  const el = document.createElement("div");
+  el.style.cssText = `pointer-events:auto;padding:10px 14px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:var(--shadow-lg);border:1px solid ${kind === "error" ? "var(--danger)" : "var(--accent-ring)"};background:var(--surface);color:var(--text);animation:popIn .15s ease-out;`;
+  el.textContent = message;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+window.OrbeAPI = {
+  toast: showOrbeToast,
+  api,
+  openArtifact: (code, lang = "html") => openArtifact(code, lang),
+  setModel: (id) => setSelectedModel(id),
+  sendPrompt: (text) => { $("prompt").value = text; resizePrompt(); sendMessage(); },
+  getState: () => ({ activeConv, userSettings, selfModState, selectedModel, activeProviders }),
+  injectCSS(id, css) {
+    document.querySelectorAll(`style[data-orbe-mod="${CSS.escape(id)}"]`).forEach((n) => n.remove());
+    const st = document.createElement("style");
+    st.dataset.orbeMod = id;
+    st.textContent = String(css || "");
+    document.head.appendChild(st);
+  },
+  addHeaderButton({ id, icon = "✨", label = "", title = "", onClick }) {
+    const container = document.querySelector("header .head-right");
+    if (!container) return null;
+    const domId = `orbe-mod-hdr-${id}`;
+    document.getElementById(domId)?.remove();
+    const btn = document.createElement("button");
+    btn.id = domId;
+    btn.type = "button";
+    btn.className = "head-pill";
+    btn.dataset.orbeModEl = id;
+    btn.title = title || label;
+    btn.innerHTML = `${icon ? `<span>${esc(icon)}</span>` : ""}${label ? `<span>${esc(label)}</span>` : ""}`;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    container.prepend(btn);
+    return btn;
+  },
+  addComposerTool({ id, icon = "⚡", label = "", title = "", onClick }) {
+    const container = document.querySelector(".comp-left");
+    if (!container) return null;
+    const domId = `orbe-mod-tool-${id}`;
+    document.getElementById(domId)?.remove();
+    const btn = document.createElement("button");
+    btn.id = domId;
+    btn.type = "button";
+    btn.className = "tool-toggle";
+    btn.dataset.orbeModEl = id;
+    btn.title = title || label;
+    btn.innerHTML = `${icon ? `<span>${esc(icon)}</span>` : ""}${label ? `<span class="tool-label">${esc(label)}</span>` : ""}`;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    container.appendChild(btn);
+    return btn;
+  },
+  addNavButton({ id, icon = "✨", label = "Module", title = "", onClick }) {
+    const container = document.querySelector(".side-actions");
+    if (!container) return null;
+    const domId = `orbe-mod-nav-${id}`;
+    document.getElementById(domId)?.remove();
+    const btn = document.createElement("button");
+    btn.id = domId;
+    btn.type = "button";
+    btn.className = "nav-btn sub-nav";
+    btn.dataset.orbeModEl = id;
+    btn.title = title || label;
+    btn.innerHTML = `<span class="nav-ico">${esc(icon)}</span><span class="hide-collapsed">${esc(label)}</span>`;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    container.appendChild(btn);
+    return btn;
+  },
+  addSuggestChip({ id, label, prompt, opts = {} }) {
+    const container = $("emptyChips");
+    if (!container) return null;
+    const domId = `orbe-mod-chip-${id}`;
+    document.getElementById(domId)?.remove();
+    const btn = document.createElement("button");
+    btn.id = domId;
+    btn.type = "button";
+    btn.className = "suggest-chip";
+    btn.dataset.orbeModEl = id;
+    btn.textContent = label;
+    btn.onclick = () => quickPrompt(prompt, opts);
+    container.appendChild(btn);
+    return btn;
+  },
+  addSlashCommand(cmd, handler) {
+    const key = String(cmd || "").trim().toLowerCase().replace(/^\/?/, "/");
+    if (key.length > 1 && typeof handler === "function") customSlashCommands.set(key, handler);
+  }
+};
+
+function applySelfModExtensions() {
+  document.querySelectorAll("style[data-orbe-mod], [data-orbe-mod-el]").forEach((el) => el.remove());
+  customSlashCommands.clear();
+  selfModRuntimeErrors = {};
+  if (SAFE_MODE) {
+    showOrbeToast("Mode secours actif (?safemode=1) : extensions désactivées.");
+    return;
+  }
+  for (const ext of selfModState.extensions || []) {
+    if (ext.enabled === false) continue;
+    try {
+      if (ext.css) window.OrbeAPI.injectCSS(ext.id, ext.css);
+      if (ext.js) {
+        const fn = new Function("OrbeAPI", "$", "esc", ext.js);
+        fn(window.OrbeAPI, $, esc);
+      }
+    } catch (err) {
+      selfModRuntimeErrors[ext.id] = String(err?.message || err);
+    }
+  }
+}
+
+function renderCustomModelsMenu() {
+  const slot = $("customModelsSlot");
+  if (!slot) return;
+  const list = selfModState.customModels || [];
+  if (!list.length) {
+    slot.innerHTML = "";
+    setSelectedModel(selectedModel);
+    return;
+  }
+  slot.innerHTML = `<div class="pop-sep"></div>` + list.map((m) => `
+    <button type="button" class="model-opt" data-model="custom:${esc(m.id)}">
+      <span class="model-opt-top"><span>🧬 ${esc(m.label || m.id)}</span><span class="check-mark hidden">✓</span></span>
+      <span class="model-opt-desc">${esc(m.description || `${m.provider} · ${m.modelId}`)}</span>
+    </button>
+  `).join("");
+  slot.querySelectorAll(".model-opt").forEach((opt) => {
+    opt.onclick = () => { setSelectedModel(opt.dataset.model); closePopovers(); };
+  });
+  setSelectedModel(selectedModel);
+}
+
+function renderSelfModSettings() {
+  const autoEl = $("setAutoApplySelfMod");
+  if (autoEl) autoEl.checked = Boolean(selfModState.autoApply);
+
+  const extBox = $("selfModExtList");
+  if (extBox) {
+    const exts = selfModState.extensions || [];
+    extBox.innerHTML = exts.length
+      ? exts.map((e) => {
+          const err = selfModRuntimeErrors[e.id];
+          return `<div class="mem-item">
+            <div style="min-width:0;flex:1;">
+              <div><strong>${esc(e.name)}</strong> <span style="font-size:11.5px;color:var(--muted);">(${esc(e.id)})</span> ${e.enabled === false ? '<span class="ws-pill">Désactivé</span>' : '<span class="ws-pill ok">Actif</span>'}</div>
+              ${e.description ? `<div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(e.description)}</div>` : ""}
+              ${err ? `<div style="font-size:11.5px;color:var(--danger);margin-top:2px;">Erreur runtime : ${esc(err)}</div>` : ""}
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="selfModQuickAction({action:'toggle_extension',id:'${esc(e.id)}'})">${e.enabled === false ? "Activer" : "Pause"}</button>
+              <button type="button" class="btn-danger" style="padding:4px 9px;font-size:12px;" onclick="selfModQuickAction({action:'remove_extension',id:'${esc(e.id)}'})">✕</button>
+            </div>
+          </div>`;
+        }).join("")
+      : `<div style="font-size:12.5px;color:var(--muted);">Aucune extension active. Demandez à Orbe dans le chat : <em>« Ajoute un compteur de mots sous le champ de texte »</em>.</div>`;
+  }
+
+  const modBox = $("selfModModelsList");
+  if (modBox) {
+    const list = selfModState.customModels || [];
+    modBox.innerHTML = list.length
+      ? list.map((m) => `<div class="mem-item">
+          <div style="min-width:0;flex:1;"><strong>${esc(m.label)}</strong> <span style="font-size:12px;color:var(--muted);">${esc(m.provider)}/${esc(m.modelId)}</span></div>
+          <button type="button" class="btn-danger" style="padding:4px 9px;font-size:12px;" onclick="selfModQuickAction({action:'remove_model',id:'${esc(m.id)}'})">Retirer</button>
+        </div>`).join("")
+      : `<div style="font-size:12.5px;color:var(--muted);">Aucun modèle personnalisé. Exemple : <em>« Ajoute DeepSeek R1 via OpenRouter »</em>.</div>`;
+  }
+
+  const provBox = $("selfModProvidersList");
+  if (provBox) {
+    const provs = Object.values(selfModState.customProviders || {});
+    provBox.innerHTML = provs.length
+      ? provs.map((p) => `<div class="mem-item">
+          <div style="min-width:0;flex:1;"><strong>${esc(p.label)}</strong> <span style="font-size:12px;color:var(--muted);">${esc(p.url)}</span> ${p.hasApiKey ? '<span class="ws-pill ok">Clé OK</span>' : ""}</div>
+          <button type="button" class="btn-danger" style="padding:4px 9px;font-size:12px;" onclick="selfModQuickAction({action:'remove_provider',id:'${esc(p.id)}'})">Retirer</button>
+        </div>`).join("")
+      : `<div style="font-size:12.5px;color:var(--muted);">Fournisseurs intégrés actifs : ${esc((selfModMeta.builtinProviders || []).filter((p) => p.active).map((p) => p.id).join(", ") || activeProviders.join(", "))}</div>`;
+  }
+
+  const bkpBox = $("selfModBackupsList");
+  if (bkpBox) {
+    bkpBox.innerHTML = selfModBackups.length
+      ? selfModBackups.slice(0, 6).map((b) => `<div class="mem-item">
+          <span style="font-size:12.5px;"><strong>${esc(b.id)}</strong> <span style="color:var(--muted);">(${fmtSize(b.size)})</span></span>
+          <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="selfModQuickAction({action:'rollback_source',backupId:'${esc(b.id)}'})">Restaurer</button>
+        </div>`).join("")
+      : `<div style="font-size:12.5px;color:var(--muted);">Aucune sauvegarde source enregistrée (créée automatiquement à chaque patch direct de <code>index.html</code>).</div>`;
+  }
+
+  const histBox = $("selfModHistoryList");
+  if (histBox) {
+    const h = selfModState.history || [];
+    histBox.innerHTML = h.length
+      ? h.slice(0, 10).map((it) => `<div class="mem-item">
+          <span style="font-size:12.5px;"><strong>${esc(it.action)}</strong> · ${esc(it.summary)}</span>
+          <span style="font-size:11.5px;color:var(--muted);">${esc((it.at || "").slice(0, 16).replace("T", " "))}</span>
+        </div>`).join("")
+      : `<div style="font-size:12.5px;color:var(--muted);">Aucune auto-modification appliquée pour le moment.</div>`;
+  }
+}
+
+async function loadSelfMod(renderPanel = false) {
+  try {
+    const res = await api("/api/selfmod");
+    if (!res.ok) return;
+    const d = await res.json();
+    if (d.state) selfModState = d.state;
+    selfModBackups = Array.isArray(d.backups) ? d.backups : [];
+    selfModMeta = {
+      builtinProviders: d.builtinProviders || [],
+      builtinCombos: d.builtinCombos || [],
+      githubSyncConfigured: Boolean(d.githubSyncConfigured)
+    };
+    renderCustomModelsMenu();
+    applySelfModExtensions();
+    if (renderPanel) renderSelfModSettings();
+  } catch {}
+}
+
+window.selfModQuickAction = async (payload) => {
+  if (payload.action === "reset_all" && !confirm("Réinitialiser toutes les extensions, modèles personnalisés et règles d'auto-modification ?")) return;
+  if (payload.action === "rollback_source" && !confirm("Restaurer le code source et recharger la page ?")) return;
+  try {
+    const res = await api("/api/selfmod", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+    if (d.state) selfModState = d.state;
+    renderCustomModelsMenu();
+    applySelfModExtensions();
+    await loadSelfMod(true);
+    showOrbeToast(d.applied?.summary || "Auto-modification mise à jour");
+    if (d.reloadRequired) setTimeout(() => location.reload(), 650);
+  } catch (e) {
+    showOrbeToast(`Erreur : ${e.message}`, "error");
+  }
+};
+
+$("setAutoApplySelfMod").onchange = async (e) => {
+  const on = Boolean(e.target.checked);
+  localStorage.setItem("orbe_skip_confirm", on ? "1" : "0");
+  userSettings.skipActionConfirm = on;
+  persistSettings({ skipActionConfirm: on });
+  await window.selfModQuickAction({ action: "set_options", autoApply: on });
+  refreshSecurityTab();
+};
+$("refreshSelfModBtn").onclick = () => loadSelfMod(true);
+$("restoreFactoryBtn").onclick = () => window.selfModQuickAction({ action: "rollback_source", factory: true });
+$("resetAllSelfModBtn").onclick = () => window.selfModQuickAction({ action: "reset_all" });
+
+function wantsSelfMod(text) {
+  if (evolveModeOn) return true;
+  const s = String(text || "").toLowerCase();
+  return /(auto[- ]?modif|s['’]auto[- ]?modif|modifie[- ]?toi|\bte modifier\b|modifie (ton|ta|tes) (propre )?(code|interface|app|ui|design|style|th[eè]me|prompt|comportement)|rajout(e|er)|ajout(e|er)).*(code|mod[eè]le|provider|fournisseur|bouton|fonctionnalit|feature|widget|extension|module|plugin|th[eè]me|commande|orbe|interface|barre|header|menu|css|javascript|html|rollback|sauvegarde|mode\s+focus)|(ajoute|rajoute|mets|installe|supprime|retire|cr[eé]e)\s+(le\s+|un\s+|des\s+)?(mod[eè]le|provider|fournisseur|extension|module|bouton|th[eè]me|commande\s+\/)|(liste|affiche)\s+(tes|mes)\s+(modules|extensions|mod[eè]les|auto[- ]?modif)|\bte modifier\b/i.test(s);
+}
+
+function buildSelfModSystemPrompt() {
+  const activeProvs = (selfModMeta.builtinProviders || []).filter((p) => p.active).map((p) => p.id);
+  const customProvs = Object.keys(selfModState.customProviders || {});
+  const curModels = (selfModState.customModels || []).map((m) => `${m.id} (${m.provider}/${m.modelId})`).join(", ") || "aucun";
+  const curExts = (selfModState.extensions || []).map((e) => `${e.id}${e.enabled === false ? " [pause]" : ""}`).join(", ") || "aucune";
+  return `Tu es Orbe AI avec capacité RÉELLE d'auto-modification en direct (persistée dans le cloud sur tous les appareils).
+État actuel :
+- Fournisseurs intégrés actifs : ${activeProvs.join(", ") || activeProviders.join(", ")}
+- Fournisseurs personnalisés : ${customProvs.join(", ") || "aucun"}
+- Combos intégrés : auto, code-free, free-max, vision-free, image-gen, video-gen
+- Modèles IA personnalisés installés : ${curModels}
+- Extensions de code installées : ${curExts}
+
+Quand l'utilisateur te demande de te modifier, d'ajouter une fonctionnalité à ton interface/code, d'ajouter un modèle d'IA, un fournisseur, un thème, un bouton, une commande slash ou de changer ton comportement, émets UNE ou PLUSIEURS balises JSON valides [[ORBE_SELFMOD:{...}]] en fin de réponse (en plus d'une explication courte en français) :
+
+1. Ajouter/mettre à jour une extension de code à chaud (RECOMMANDÉ pour boutons, widgets, thèmes CSS, commandes /slash, outils UI — effet immédiat sans recharger) :
+[[ORBE_SELFMOD:{"action":"add_extension","id":"mon-module","name":"Nom lisible","description":"Ce que fait le module","css":"/* CSS optionnel */","js":"// JS optionnel avec OrbeAPI: OrbeAPI.addHeaderButton({id,icon,label,title,onClick}), OrbeAPI.addComposerTool({id,icon,label,title,onClick}), OrbeAPI.addNavButton({id,icon,label,title,onClick}), OrbeAPI.addSuggestChip({id,label,prompt}), OrbeAPI.addSlashCommand('/cmd', (args)=>...), OrbeAPI.injectCSS(id,css), OrbeAPI.toast(msg), OrbeAPI.openArtifact(html,'html'), OrbeAPI.sendPrompt(txt), OrbeAPI.setModel(id), $(id)"}]]
+
+2. Ajouter un modèle d'IA directement dans le sélecteur de modèles (et optionnellement dans un combo existant code-free/free-max/vision-free) :
+[[ORBE_SELFMOD:{"action":"add_model","id":"deepseek-r1","label":"DeepSeek R1","description":"Raisonnement avancé","provider":"openrouter","modelId":"deepseek/deepseek-r1:free","alsoAddToCombo":"code-free"}]]
+
+3. Ajouter un nouveau fournisseur OpenAI-compatible (OpenAI, DeepSeek, Together, xAI, Ollama, etc.) :
+[[ORBE_SELFMOD:{"action":"add_provider","id":"together","label":"Together AI","url":"https://api.together.xyz/v1/chat/completions","apiKey":"sk-...","defaultModel":"meta-llama/Llama-3.3-70B-Instruct-Turbo"}]]
+
+4. Modifier directement le code source index.html (si une modification structurelle profonde est demandée) :
+- Étape 1 (lecture automatique silencieuse) : [[ORBE_SELFMOD:{"action":"read_source","query":"mot-cle-exact"}]] ou {"action":"read_source","startLine":1,"endLine":80}
+- Étape 2 (patch exact avec sauvegarde auto) : [[ORBE_SELFMOD:{"action":"patch_source","summary":"Résumé","find":"texte exact existant","replace":"nouveau texte"}]]
+
+5. Modifier ton comportement / prompt système permanent :
+[[ORBE_SELFMOD:{"action":"update_behavior","mode":"append","summary":"Résumé","systemPrompt":"Instruction permanente..."}]]
+
+6. Supprimer / restaurer / lister :
+- [[ORBE_SELFMOD:{"action":"remove_extension","id":"..."}]]
+- [[ORBE_SELFMOD:{"action":"remove_model","id":"..."}]]
+- [[ORBE_SELFMOD:{"action":"remove_provider","id":"..."}]]
+- [[ORBE_SELFMOD:{"action":"rollback_source"}]]
+- [[ORBE_SELFMOD:{"action":"list_mods"}]]
+
+Règles strictes : JSON strictement valide (guillemets doubles, échappe bien \\n et \\" dans css/js), code JS propre et idempotent, ne jamais inventer une action hors de cette liste.`;
+}
+
+window.applyPendingSelfMods = async (msgIdx, allow) => {
+  const msg = activeConv?.messages?.[msgIdx];
+  if (!msg?.pendingSelfMods?.length) return;
+  const actions = msg.pendingSelfMods;
+  delete msg.pendingSelfMods;
+  if (!allow) {
+    msg.selfModResults = [{ ok: false, summary: "Auto-modification ignorée." }];
+    renderMessages();
+    return;
+  }
+  msg.selfModResults = [{ ok: true, summary: "Application en cours…" }];
+  renderMessages();
+  const results = [];
+  let needReload = false;
+  for (const act of actions) {
+    try {
+      const res = await api("/api/selfmod", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(act)
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+      if (d.state) selfModState = d.state;
+      if (d.reloadRequired) needReload = true;
+      results.push({ ok: true, summary: `✓ ${d.applied?.summary || act.action}`, reloadRequired: Boolean(d.reloadRequired) });
+    } catch (e) {
+      results.push({ ok: false, summary: `✗ ${act.action} : ${e.message}` });
+    }
+  }
+  msg.selfModResults = results;
+  renderCustomModelsMenu();
+  applySelfModExtensions();
+  renderMessages();
+  if (results.some((r) => r.ok)) showOrbeToast(results.find((r) => r.ok).summary);
+  if (needReload) {
+    showOrbeToast("Code source mis à jour — rechargement dans 1,5s…");
+    setTimeout(() => location.reload(), 1500);
+  }
+};
 
 window.applyPendingEvolve = async (msgIdx, allow) => {
   const msg = activeConv?.messages?.[msgIdx];
@@ -3186,7 +3816,10 @@ window.execPendingTool = async (msgIdx, allow) => {
   if (!allow) { msg.toolResult = { ok: false, summary: `Refusé : ${tool.action}` }; renderMessages(); return; }
   msg.toolResult = { ok: true, summary: `Exécution (${tool.action})…` };
   renderMessages();
-  const res = await window.orbeMac.call(tool.action, tool);
+  const callParams = (macAdminSessionActive && tool.action === "run_shell")
+    ? { ...tool, asAdmin: true }
+    : tool;
+  const res = await window.orbeMac.call(tool.action, callParams);
   const body = JSON.stringify(res.ok ? res.data : { error: res.error }, null, 2).slice(0, 6000);
   msg.toolResult = { ok: res.ok, summary: `${tool.action} ${res.ok ? "✓" : "✗"}`, body };
   renderMessages();
@@ -3201,8 +3834,16 @@ async function continueAfterTool(tool, body, depth = 0) {
 
 function buildPayloadMessages() {
   const base = activeConv.messages.map(({ role, content }) => ({ role, content }));
-  if (window.orbeMac?.isMacApp && macAgentEnabled && macInfo) {
-    return [{ role: "system", content: MAC_SYSTEM_PROMPT() }, ...base];
+  const sysBlocks = [];
+  if (selfModState?.customSystemPrompt) sysBlocks.push(selfModState.customSystemPrompt);
+  const lastUser = [...activeConv.messages].reverse().find((m) => m.role === "user");
+  const lastText = typeof lastUser?.content === "string"
+    ? lastUser.content
+    : (Array.isArray(lastUser?.content) ? lastUser.content.map((p) => p.text || "").join(" ") : "");
+  if (wantsSelfMod(lastText)) sysBlocks.push(buildSelfModSystemPrompt());
+  if (window.orbeMac?.isMacApp && macAgentEnabled && macInfo) sysBlocks.push(MAC_SYSTEM_PROMPT());
+  if (sysBlocks.length) {
+    return [{ role: "system", content: sysBlocks.join("\n\n") }, ...base];
   }
   return base;
 }
@@ -3225,8 +3866,9 @@ function renderAssistantBody(m, isLiveBusy = false) {
   if (combinedThink) {
     html += `<details class="think-details" ${parsed.streamingThink ? "open" : ""}><summary>🧠 Réflexion d'Orbe</summary><div class="think-content">${esc(combinedThink)}</div></details>`;
   }
-  if (parsed.answer) {
-    html += renderMarkdown(parsed.answer) + (isLiveBusy ? '<span class="orbe-caret"></span>' : "");
+  const cleanAnswer = stripOrbeTags(parsed.answer || "");
+  if (cleanAnswer) {
+    html += renderMarkdown(cleanAnswer) + (isLiveBusy ? '<span class="orbe-caret"></span>' : "");
   } else if (!combinedThink) {
     html += `<span style="color:var(--muted);font-style:italic;">${esc(m.meta || "Orbe réfléchit…")}</span>`;
   }
@@ -3309,6 +3951,14 @@ function renderMessages() {
         <button class="tool-deny" onclick="applyPendingEvolve(${idx}, false)">Ignorer</button>
       </div>
     </div>` : (m.evolveResult ? `<div class="evolve-card"><strong>🧬 ${esc(m.evolveResult.summary)}</strong></div>` : "");
+    const selfModHtml = m.pendingSelfMods?.length ? `<div class="evolve-card">
+      <strong>🧬 Auto-modification proposée (${m.pendingSelfMods.map((a) => esc(a.action)).join(", ")})</strong>
+      <pre>${esc(JSON.stringify(m.pendingSelfMods.length === 1 ? m.pendingSelfMods[0] : m.pendingSelfMods, null, 2).slice(0, 2600))}</pre>
+      <div class="tool-btns">
+        <button class="tool-allow" onclick="applyPendingSelfMods(${idx}, true)">Appliquer en direct</button>
+        <button class="tool-deny" onclick="applyPendingSelfMods(${idx}, false)">Ignorer</button>
+      </div>
+    </div>` : (m.selfModResults?.length ? `<div class="evolve-card">${m.selfModResults.map((r) => `<div><strong>🧬 ${esc(r.summary)}</strong></div>`).join("")}${m.selfModResults.some((r) => r.reloadRequired) ? `<div class="tool-btns"><button class="tool-allow" onclick="location.reload()">Recharger maintenant</button></div>` : ""}</div>` : "");
     const mediaHtml = m.media ? (
       m.media.type === "image"
         ? `<div class="media-card"><img src="${m.media.dataUrl}" alt="${esc(m.media.prompt || "Image Orbe")}"><div class="media-foot"><span>🎨 ${esc(m.media.provider)}/${esc(m.media.model)}</span><a class="btn-secondary" style="padding:4px 10px;font-size:12px;" href="${m.media.dataUrl}" download="orbe-image.png">⬇ Télécharger</a></div></div>`
@@ -3321,7 +3971,7 @@ function renderMessages() {
     return `<div class="msg assistant ${isLast ? "featured" : ""}">
       <div class="asst-row ${isLast ? "featured" : ""}">
         <div class="asst-orb" data-mode="${orbMode}" data-live="${isLast ? "1" : "0"}" data-size="${isLast ? "88" : "28"}"></div>
-        <div class="asst-body">${bodyHtml}${mediaHtml}${evolveHtml}${toolHtml}</div>
+        <div class="asst-body">${bodyHtml}${mediaHtml}${selfModHtml}${evolveHtml}${toolHtml}</div>
       </div>
       ${actions}
     </div>`;
@@ -3511,27 +4161,34 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
   abortCtrl.signal.addEventListener("abort", onStop, { once: true });
 
   try {
-    const res = await api("/api/chat", {
+    const isCustomModel = String(selectedModel || "").startsWith("custom:");
+    const lastUserObj = [...activeConv.messages].reverse().find((m) => m.role === "user");
+    const lastUserStr = typeof lastUserObj?.content === "string" ? lastUserObj.content : "";
+    const autoEvolve = evolveModeOn || wantsSelfMod(lastUserStr);
+    const endpoint = isCustomModel ? "/api/selfmod" : "/api/chat";
+    const reqPayload = {
+      ...(isCustomModel ? { action: "custom_chat" } : {}),
+      conversationId: temporaryChat ? null : activeConv.id,
+      temporary: temporaryChat,
+      model: selectedModel,
+      style: activeStyle,
+      extendedThinking,
+      webSearch: webSearchOn,
+      evolveMode: autoEvolve,
+      panelMode: panelModeOn,
+      studyMode: studyModeOn,
+      projectId: activeProjectId || activeConv?.projectId || null,
+      notebookId: activeNotebookId || null,
+      learningTopic: activeLearningTopicId ? (wsData.learning.find((t) => t.id === activeLearningTopicId) || null) : null,
+      temperature: userSettings.temperature,
+      max_tokens: userSettings.maxTokens,
+      messages: messagesToSend
+    };
+    const res = await api(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: abortCtrl.signal,
-      body: JSON.stringify({
-        conversationId: temporaryChat ? null : activeConv.id,
-        temporary: temporaryChat,
-        model: selectedModel,
-        style: activeStyle,
-        extendedThinking,
-        webSearch: webSearchOn,
-        evolveMode: evolveModeOn,
-        panelMode: panelModeOn,
-        studyMode: studyModeOn,
-        projectId: activeProjectId || activeConv?.projectId || null,
-        notebookId: activeNotebookId || null,
-        learningTopic: activeLearningTopicId ? (wsData.learning.find((t) => t.id === activeLearningTopicId) || null) : null,
-        temperature: userSettings.temperature,
-        max_tokens: userSettings.maxTokens,
-        messages: messagesToSend
-      })
+      body: JSON.stringify(reqPayload)
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
@@ -3593,6 +4250,49 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
     const evolveTag = parseOrbeEvolve(assistantMsg.content);
     if (evolveTag && evolveTag.action) {
       assistantMsg.pendingEvolve = evolveTag;
+      if (isSkipConfirmEnabled()) {
+        const msgIdx = activeConv.messages.indexOf(assistantMsg);
+        abortCtrl = null; pacerRaf = null;
+        renderMessages();
+        await window.applyPendingEvolve(msgIdx, true);
+        return;
+      }
+    }
+
+    // Self-Modification tags ([[ORBE_SELFMOD:{...}]])
+    const selfModTags = extractOrbeTags(assistantMsg.content, "ORBE_SELFMOD").filter((t) => t && t.action);
+    if (selfModTags.length) {
+      const readOnlyTags = selfModTags.filter((t) => t.action === "read_source" || t.action === "list_mods");
+      const writeTags = selfModTags.filter((t) => t.action !== "read_source" && t.action !== "list_mods");
+      if (readOnlyTags.length && !writeTags.length && toolDepth < 3) {
+        const snippets = [];
+        for (const rt of readOnlyTags) {
+          const sr = await api("/api/selfmod", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(rt)
+          });
+          const sd = await sr.json().catch(() => ({ error: "Erreur lecture source" }));
+          snippets.push(`[Résultat ${rt.action}]\n${JSON.stringify(sd, null, 2).slice(0, 7500)}`);
+        }
+        abortCtrl = null; pacerRaf = null;
+        activeConv.messages.push({
+          role: "user",
+          content: `${snippets.join("\n\n")}\n\nMaintenant que tu as lu ton code/état exact, applique ou propose la modification demandée avec [[ORBE_SELFMOD:{...}]].`
+        });
+        await runStream(buildPayloadMessages(), "", toolDepth + 1);
+        return;
+      }
+      if (writeTags.length) {
+        assistantMsg.pendingSelfMods = writeTags;
+        if (isSkipConfirmEnabled()) {
+          const msgIdx = activeConv.messages.indexOf(assistantMsg);
+          abortCtrl = null; pacerRaf = null;
+          renderMessages();
+          await window.applyPendingSelfMods(msgIdx, true);
+          return;
+        }
+      }
     }
 
     // Auto-open Interactive Panel (façon ChatGPT Canvas / Gemini Generative UI)
@@ -3624,10 +4324,13 @@ async function runStream(messagesToSend, draftBackup = "", toolDepth = 0) {
       const tool = parseOrbeTool(assistantMsg.content);
       if (tool && tool.action) {
         const readOnly = ["list_dir", "read_file", "search_files"].includes(tool.action);
-        if (readOnly) {
-          const res = await window.orbeMac.call(tool.action, tool);
+        if (readOnly || isSkipConfirmEnabled()) {
+          const callParams = (macAdminSessionActive && tool.action === "run_shell")
+            ? { ...tool, asAdmin: true }
+            : tool;
+          const res = await window.orbeMac.call(tool.action, callParams);
           const body = JSON.stringify(res.ok ? res.data : { error: res.error }, null, 2).slice(0, 6000);
-          assistantMsg.toolResult = { ok: res.ok, summary: `${tool.action} (${tool.path || tool.root || ""})`, body };
+          assistantMsg.toolResult = { ok: res.ok, summary: `${tool.action}${macAdminSessionActive && (tool.action === "run_admin" || tool.action === "run_shell") ? " [Admin]" : ""} (${tool.path || tool.root || tool.cmd || ""})`, body };
           abortCtrl = null; pacerRaf = null;
           renderMessages();
           await continueAfterTool(tool, body, toolDepth);
@@ -3778,6 +4481,22 @@ async function sendMessage() {
   if (!activeConv) activeConv = { id: null, title: "Nouvelle discussion", model: selectedModel, messages: [] };
 
   if (!pendingImages.length && !pendingFiles.length) {
+    // Check custom slash commands registered by Self-Mod extensions
+    const slashMatch = text.match(/^(\/[a-z0-9_-]+)(?:\s+([\s\S]*))?$/i);
+    if (slashMatch && customSlashCommands.has(slashMatch[1].toLowerCase())) {
+      const handler = customSlashCommands.get(slashMatch[1].toLowerCase());
+      $("prompt").value = ""; localStorage.removeItem(DRAFT_KEY); resizePrompt();
+      try {
+        const ret = await handler(slashMatch[2] || "", text);
+        if (typeof ret === "string" && ret.trim()) {
+          activeConv.messages.push({ role: "user", content: text });
+          await runStream([...buildPayloadMessages().slice(0, -1), { role: "user", content: ret.trim() }]);
+        }
+      } catch (err) {
+        showOrbeToast(`Erreur commande ${slashMatch[1]} : ${err.message}`, "error");
+      }
+      return;
+    }
     if (selectedModel === "image-gen" || /^\/image\s+/i.test(text)) {
       const p = text.replace(/^\/image\s+/i, "").trim();
       $("prompt").value = ""; localStorage.removeItem(DRAFT_KEY); resizePrompt();
@@ -3877,7 +4596,7 @@ $("loginForm").onsubmit = async (e) => {
     if (!res.ok) throw new Error(d.error || "Identifiants incorrects");
     $("password").value = "";
     showApp(d.user);
-    await Promise.all([loadCloudSettings(), loadConversations(), loadWorkspace()]);
+    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConversations(), loadWorkspace()]);
     startNewChat();
   } catch (err) {
     $("loginErr").textContent = err.message; $("loginErr").classList.remove("hidden");
@@ -4918,7 +5637,7 @@ window.wsTestPlugin = async (id) => {
     if (!res.ok) { showLogin(); return; }
     const d = await res.json();
     showApp(d.user);
-    await Promise.all([loadCloudSettings(), loadConversations(), loadWorkspace()]);
+    await Promise.all([loadCloudSettings(), loadSelfMod(), loadConversations(), loadWorkspace()]);
     startNewChat();
   } catch {
     showLogin("Serveur temporairement injoignable");

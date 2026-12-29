@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>fr</string>
+  <key>CFBundleDisplayName</key><string>Orbe AI</string>
+  <key>CFBundleExecutable</key><string>OrbeAI</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIdentifier</key><string>com.orbeai.macos</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>Orbe AI</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.6.0</string>
+  <key>CFBundleVersion</key><string>260</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Orbe AI utilise le microphone pour la dictée vocale.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Orbe AI transcrit votre voix en texte.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Orbe AI utilise l'authentification macOS pour activer le Mode Admin à la demande.</string>
+  <key>NSAppTransportSecurity</key>
+  <dict><key>NSAllowsArbitraryLoads</key><false/></dict>
+</dict>
+</plist>

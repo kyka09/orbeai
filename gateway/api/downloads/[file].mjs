@@ -276,9 +276,12 @@ async function handleGetOrHead(request, isHead) {
   const blobEntry = await getBlobMeta(file);
 
   // Serve updated web shell (index.html) & 512px PWA icons from kyka09/orbeai unless a newer Blob upload exists
+  // ?factory=1 always bypasses Blob index.html as a failsafe recovery mechanism
   if (spec.githubRawPath) {
+    const reqUrl = new URL(request.url);
+    const forceFactory = file === "index.html" && reqUrl.searchParams.get("factory") === "1";
     const blobTs = blobEntry?.uploadedAt ? Date.parse(blobEntry.uploadedAt) : 0;
-    const preferBlob = Boolean(blobEntry && blobTs > WEB_RELEASE_CUTOFF_MS);
+    const preferBlob = !forceFactory && Boolean(blobEntry && blobTs > WEB_RELEASE_CUTOFF_MS);
     if (!preferBlob) {
       const ttl = spec.noCache ? 60_000 : 3_600_000;
       const rawBuf = await fetchGithubRawAsset(spec.githubRawPath, ttl);
@@ -290,9 +293,11 @@ async function handleGetOrHead(request, isHead) {
             "Content-Type": spec.mime,
             "Content-Length": String(rawBuf.byteLength),
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": spec.noCache
-              ? "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
-              : "public, max-age=3600, s-maxage=86400"
+            "Cache-Control": forceFactory
+              ? "no-store"
+              : spec.noCache
+                ? "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
+                : "public, max-age=3600, s-maxage=86400"
           }
         });
       }

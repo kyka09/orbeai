@@ -30,6 +30,7 @@ apps/windows/obj/
 # Apple / Xcode
 apps/apple/*.xcodeproj/
 apps/apple/build*/
+apps/macos-bridge/build/
 *.xcarchive
 *.ipa
 *.dmg
