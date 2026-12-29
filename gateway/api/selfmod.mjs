@@ -84,35 +84,61 @@ function isSafeExternalUrl(raw) {
   }
 }
 
+function supabaseApiHeaders(apiKey, extra = {}) {
+  const key = String(apiKey || "").trim();
+  return {
+    ...(key ? { apikey: key } : {}),
+    ...(key && key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}),
+    ...extra
+  };
+}
+
 function emptyConnectors() {
+  const envSbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const envSbRef = String(process.env.SUPABASE_PROJECT_REF || (envSbUrl.match(/^https:\/\/([a-z0-9-]+)\.supabase\.co/i)?.[1] || "")).trim();
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
     react: { enabled: true },
-    github: { enabled: true, token: "", owner: "", username: "" },
-    vercel: { enabled: true, token: "", teamId: "", username: "" },
-    supabase: { enabled: true, accessToken: "", projectUrl: "", projectRef: "", apiKey: "" },
+    github: { enabled: true, token: String(process.env.ORBE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || "").trim(), owner: "", username: "" },
+    vercel: { enabled: true, token: String(process.env.VERCEL_TOKEN || "").trim(), teamId: String(process.env.VERCEL_TEAM_ID || "").trim(), username: "" },
+    supabase: {
+      enabled: true,
+      accessToken: String(process.env.SUPABASE_ACCESS_TOKEN || "").trim(),
+      projectUrl: envSbUrl,
+      projectRef: envSbRef,
+      apiKey: String(process.env.SUPABASE_API_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "").trim()
+    },
     custom: []
   };
 }
 
 async function loadConnectorsConfig() {
+  const base = emptyConnectors();
   try {
     const raw = await readBlobText(CONNECTORS_KEY);
-    if (!raw) return emptyConnectors();
+    if (!raw) return base;
     const p = JSON.parse(raw);
-    const base = emptyConnectors();
+    const mergeConn = (def, saved) => {
+      if (!saved) return def;
+      if (saved.disconnected) return { ...saved };
+      const out = { ...def, ...saved };
+      for (const k of Object.keys(def)) {
+        if ((out[k] === "" || out[k] === undefined || out[k] === null) && def[k]) out[k] = def[k];
+      }
+      return out;
+    };
     return {
       ...base,
       ...p,
       react: { ...base.react, ...(p.react || {}) },
-      github: { ...base.github, ...(p.github || {}) },
-      vercel: { ...base.vercel, ...(p.vercel || {}) },
-      supabase: { ...base.supabase, ...(p.supabase || {}) },
+      github: mergeConn(base.github, p.github),
+      vercel: mergeConn(base.vercel, p.vercel),
+      supabase: mergeConn(base.supabase, p.supabase),
       custom: Array.isArray(p.custom) ? p.custom : []
     };
   } catch {
-    return emptyConnectors();
+    return base;
   }
 }
 
@@ -728,11 +754,13 @@ async function runSupabaseAction(cfg, params = {}) {
       return runSupabaseAction(cfg, { action: "run_sql", projectRef, query: "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;" });
     }
     if (projectUrl && apiKey) {
-      const r = await fetch(`${projectUrl}/rest/v1/`, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
-      const d = await r.json();
-      if (!r.ok) throw new Error(`Supabase OpenAPI HTTP ${r.status}`);
-      const tables = Object.keys(d.paths || {}).filter((p) => p !== "/" && !p.startsWith("/rpc/")).map((p) => p.slice(1));
-      return { projectUrl, tables };
+      const r = await fetch(`${projectUrl}/rest/v1/`, { headers: supabaseApiHeaders(apiKey) });
+      if (r.ok) {
+        const d = await r.json();
+        const tables = Object.keys(d.paths || {}).filter((p) => p !== "/" && !p.startsWith("/rpc/")).map((p) => p.slice(1));
+        return { projectUrl, tables };
+      }
+      throw new Error("La liste automatique des tables nécessite un Access Token Supabase (sbp_…) ; utilisez rest_query en précisant le nom de la table.");
     }
     throw new Error("Configurez Supabase (Access Token + projectRef ou URL + clé API) dans 🧩 Plugins.");
   }
@@ -748,12 +776,10 @@ async function runSupabaseAction(cfg, params = {}) {
     const qs = params.query ? `?${String(params.query).replace(/^\?/, "")}` : "";
     const r = await fetch(`${projectUrl}/rest/v1/${table}${qs}`, {
       method,
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
+      headers: supabaseApiHeaders(apiKey, {
         "Content-Type": "application/json",
         Prefer: "return=representation"
-      },
+      }),
       ...(method !== "GET" && params.body !== undefined ? { body: JSON.stringify(params.body) } : {})
     });
     const text = await r.text();
@@ -826,6 +852,7 @@ async function handleConnectorsPost(headers, body) {
       if (!vr.ok) return Response.json({ error: `Token GitHub invalide : ${vd.message || `HTTP ${vr.status}`}` }, { status: 400, headers });
       cfg.github = {
         enabled: true,
+        disconnected: false,
         token,
         username: vd.login || "",
         owner: String(body.owner || vd.login || "").trim()
@@ -841,6 +868,7 @@ async function handleConnectorsPost(headers, body) {
       if (!vr.ok) return Response.json({ error: `Token Vercel invalide : ${vd.error?.message || `HTTP ${vr.status}`}` }, { status: 400, headers });
       cfg.vercel = {
         enabled: true,
+        disconnected: false,
         token,
         username: vd.user?.username || vd.user?.email || "",
         teamId: String(body.teamId ?? cfg.vercel.teamId ?? "").trim()
@@ -864,11 +892,11 @@ async function handleConnectorsPost(headers, body) {
         verifyMsg = `Supabase connecté (${Array.isArray(list) ? list.length : 0} projet(s))`;
       } else if (projectUrl && apiKey) {
         if (!isSafeExternalUrl(projectUrl)) return Response.json({ error: "URL Supabase invalide (https://...)" }, { status: 400, headers });
-        const vr = await fetch(`${projectUrl}/rest/v1/`, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
+        const vr = await fetch(`${projectUrl}/auth/v1/settings`, { headers: supabaseApiHeaders(apiKey) });
         if (!vr.ok) return Response.json({ error: `Connexion projet Supabase échouée (HTTP ${vr.status})` }, { status: 400, headers });
         verifyMsg = `Projet Supabase connecté (${projectRef || projectUrl})`;
       }
-      cfg.supabase = { enabled: true, accessToken, projectUrl, projectRef, apiKey };
+      cfg.supabase = { enabled: true, disconnected: false, accessToken, projectUrl, projectRef, apiKey };
       await saveConnectorsConfig(cfg);
       return Response.json({ ok: true, message: verifyMsg, connectors: publicConnectors(cfg) }, { status: 200, headers });
     }
@@ -920,9 +948,9 @@ async function handleConnectorsPost(headers, body) {
 
   if (action === "delete_connector") {
     const id = String(body.id || "").trim();
-    if (id === "github") cfg.github = { enabled: false, token: "", owner: "", username: "" };
-    else if (id === "vercel") cfg.vercel = { enabled: false, token: "", teamId: "", username: "" };
-    else if (id === "supabase") cfg.supabase = { enabled: false, accessToken: "", projectUrl: "", projectRef: "", apiKey: "" };
+    if (id === "github") cfg.github = { enabled: false, disconnected: true, token: "", owner: "", username: "" };
+    else if (id === "vercel") cfg.vercel = { enabled: false, disconnected: true, token: "", teamId: "", username: "" };
+    else if (id === "supabase") cfg.supabase = { enabled: false, disconnected: true, accessToken: "", projectUrl: "", projectRef: "", apiKey: "" };
     else cfg.custom = cfg.custom.filter((x) => x.id !== id);
     await saveConnectorsConfig(cfg);
     return Response.json({ ok: true, connectors: publicConnectors(cfg) }, { status: 200, headers });
