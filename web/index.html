@@ -30,6 +30,7 @@
     --accent-hover: #865BD0;
     --accent-soft: rgba(155, 114, 223, 0.12);
     --accent-ring: rgba(155, 114, 223, 0.28);
+    --accent-border: rgba(155, 114, 223, 0.34);
     --danger: #C83E32;
     --ok: #2A8A56;
     --code-bg: #1E1D1B;
@@ -60,6 +61,7 @@
     --accent-hover: #C8A8FF;
     --accent-soft: rgba(184, 146, 246, 0.14);
     --accent-ring: rgba(184, 146, 246, 0.30);
+    --accent-border: rgba(184, 146, 246, 0.36);
     --danger: #F87171;
     --ok: #4ADE80;
     --code-bg: #171615;
@@ -73,9 +75,9 @@
   [data-font="serif"] { --msg-font: var(--serif); }
   [data-font="dyslexic"] { --msg-font: Verdana, "Trebuchet MS", system-ui, sans-serif; }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    height: 100%; margin: 0;
+    height: 100%; margin: 0; overflow-x: hidden;
     background: var(--bg); color: var(--text);
     font-family: var(--sans); font-size: 14.5px;
     -webkit-font-smoothing: antialiased;
@@ -1046,8 +1048,13 @@
   }
 
   /* Download Modal — Bloc unique 4 supports */
-  .dl-body { padding: 20px 24px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .dl-body {
+    flex: 1; min-height: 0;
+    padding: 20px 24px 24px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column; gap: 16px;
+  }
   .dl-hero {
+    flex-shrink: 0;
     display: flex; align-items: center; gap: 16px;
     padding: 14px 16px; border-radius: 16px;
     background: radial-gradient(circle at 12% 50%, var(--accent-soft), transparent 60%), var(--sidebar);
@@ -1056,6 +1063,7 @@
   .dl-hero h4 { margin: 0 0 4px; font-family: var(--serif); font-size: 20px; font-weight: 500; }
   .dl-hero p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
   .dl-unified {
+    flex-shrink: 0;
     background: var(--bg); border: 1px solid var(--border-strong); border-radius: 18px;
     overflow: hidden; display: flex; flex-direction: column;
   }
@@ -1087,17 +1095,19 @@
   .dl-list { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--text-2); line-height: 1.6; }
   .dl-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
   .dl-actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .dl-actions-row > * { flex: 1; min-width: 150px; text-align: center; }
+  .dl-actions-row > * { flex: 1 1 140px; min-width: 0; text-align: center; }
   .dl-foot {
+    flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
     padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted);
   }
 
   @media (max-width: 720px) {
     .settings-body { grid-template-columns: 1fr; }
-    .settings-nav { flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); overflow-x: auto; padding: 8px; }
+    .settings-nav { flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); overflow-x: auto; padding: 8px; flex-shrink: 0; }
     .stab-btn { white-space: nowrap; }
-    .dl-os-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .settings-pane { padding: 14px 16px 24px; }
+    .s-row { flex-wrap: wrap; gap: 10px; }
   }
 
   body.mac-app aside { padding-top: 30px; }
@@ -1108,11 +1118,89 @@
     .mobile-menu-btn { display: inline-flex; }
     .desktop-collapse-btn { display: none; }
     aside {
-      position: fixed; left: 0; top: 0; bottom: 0; width: 272px !important;
+      position: fixed; left: 0; top: 0; bottom: 0; width: min(286px, 84vw) !important;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
       transform: translateX(-100%);
     }
     aside.open { transform: translateX(0); }
     .overlay.open { display: block; }
+    header {
+      padding: env(safe-area-inset-top) 10px 0;
+      height: calc(52px + env(safe-area-inset-top));
+      gap: 6px;
+    }
+    .title-pill { max-width: 44vw; padding: 4px 6px; font-size: 13.5px; }
+    .head-right { gap: 4px; }
+    .head-pill { padding: 4px 8px; font-size: 11.5px; }
+    .state-chip { display: none; }
+    #messages { padding: 10px 12px 24px; }
+    .thread-inner { gap: 18px; }
+    .msg.user .bubble { max-width: 90%; font-size: 15px; padding: 10px 14px; }
+    .asst-row { gap: 10px; }
+    .asst-body { font-size: 15px; line-height: 1.65; }
+    .msg-actions { padding-left: 0; opacity: 1; }
+    .composer { padding: 6px 10px calc(12px + env(safe-area-inset-bottom)); }
+    .comp-inner { border-radius: 16px; padding: 10px 10px 8px 12px; gap: 8px; }
+    .stage.is-empty {
+      justify-content: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 18px 12px calc(24px + env(safe-area-inset-bottom));
+    }
+    .stage.is-empty #messages { padding: 0 0 14px; }
+    .empty-hero h2 { font-size: 26px; }
+    .empty-chips-under { gap: 6px; margin-top: 12px; }
+    .suggest-chip { font-size: 12.5px; padding: 6px 11px; }
+  }
+
+  @media (max-width: 640px) {
+    .login-nav {
+      padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+    }
+    .login-grid { padding: 6px 14px calc(24px + env(safe-area-inset-bottom)); gap: 16px; }
+    .login-left h1 { font-size: 30px; }
+    .login-left .login-sub { font-size: 14px; margin-bottom: 18px; }
+    .login-card { padding: 20px 16px 18px; border-radius: 18px; }
+    .input-wrap input, textarea, .s-input, .s-select, .s-textarea, .ws-input, .ws-select, .ws-textarea {
+      font-size: 16px;
+    }
+    #modelMenu, #styleMenu {
+      position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom));
+      min-width: 0; max-width: calc(100vw - 24px); max-height: 60dvh; overflow-y: auto;
+    }
+    .modal-backdrop { padding: 0; align-items: flex-end; }
+    .modal-shell {
+      width: 100%; max-height: 92dvh;
+      border-radius: 22px 22px 0 0; border-bottom: none;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .modal-head { padding: 13px 16px; }
+    .modal-head h3 { font-size: 18px; }
+    .dl-body { padding: 12px 14px 18px; gap: 12px; }
+    .dl-hero { padding: 10px 12px; gap: 10px; border-radius: 13px; }
+    .dl-hero img { width: 42px; height: 42px; border-radius: 11px; }
+    .dl-hero h4 { font-size: 16.5px; margin-bottom: 2px; }
+    .dl-hero p { font-size: 12.5px; line-height: 1.38; }
+    .dl-unified { border-radius: 14px; }
+    .dl-os-picker {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px; padding: 6px;
+    }
+    .dl-os-btn { padding: 8px 4px; gap: 3px; border-radius: 10px; }
+    .dl-os-ico { font-size: 18px; }
+    .dl-os-name { font-size: 12px; }
+    .dl-os-sub { display: none; }
+    .dl-os-panel { padding: 14px 14px 16px; gap: 12px; }
+    .dl-card-head h5 { font-size: 15.5px; }
+    .dl-list { font-size: 13px; line-height: 1.5; padding-left: 16px; }
+    .dl-actions-row > * { flex: 1 1 120px; padding: 9px 10px; font-size: 12.5px; }
+    .dl-foot { font-size: 12px; padding-top: 8px; gap: 6px; }
+    .ws-grid { grid-template-columns: 1fr; }
+    .usage-grid { grid-template-columns: 1fr; }
+    .code-wrap pre { padding: 11px 12px; font-size: 12.2px; }
+  }
+
+  @media (hover: none) {
+    .user-acts, .conv-acts, .msg-actions { opacity: 1; }
   }
 </style>
 </head>
@@ -2500,17 +2588,17 @@ function renderDownloadPlatform(os) {
         <h5> Orbe AI pour macOS</h5>
         <span class="dl-tag">${sz ? `${sz} · .dmg natif` : "macOS 13+ · .dmg"}</span>
       </div>
-      <ul class="dl-list">
-        <li>Application dédiée macOS (Intel &amp; Apple Silicon via Rosetta 2) avec fenêtre sans bordure et icône lavande</li>
-        <li>Accès disque dur local complet &amp; commandes système avec validation Touch ID</li>
-        <li><strong>Installation :</strong> ouvrez le fichier <code>.dmg</code> puis glissez <strong>Orbe AI</strong> dans <em>Applications</em></li>
-      </ul>
       <div class="dl-actions">
         <a class="btn-primary" style="text-align:center;" href="${esc(dmgHref)}" download="Orbe-AI-macOS.dmg">Télécharger pour macOS (.dmg)</a>
         <div class="dl-actions-row">
           <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases (.dmg) ↗</a>
         </div>
-      </div>`;
+      </div>
+      <ul class="dl-list">
+        <li>Application dédiée macOS (Intel &amp; Apple Silicon via Rosetta 2) avec fenêtre sans bordure et icône lavande</li>
+        <li>Accès disque dur local complet &amp; commandes système avec validation Touch ID</li>
+        <li><strong>Installation :</strong> ouvrez le fichier <code>.dmg</code> puis glissez <strong>Orbe AI</strong> dans <em>Applications</em></li>
+      </ul>`;
     tip.textContent = "Astuce macOS : si Gatekeeper bloque au 1er lancement, faites clic droit → Ouvrir.";
   } else if (os === "windows") {
     const exeSz = fmtSize(f["Orbe-AI-Windows.exe"]?.size);
@@ -2522,18 +2610,18 @@ function renderDownloadPlatform(os) {
         <h5>⊞ Orbe AI pour Windows</h5>
         <span class="dl-tag">${exeSz ? `${exeSz} · .exe autonome` : zipSz ? `${zipSz} · Windows 10 / 11` : "Windows 10 / 11"}</span>
       </div>
-      <ul class="dl-list">
-        <li><strong>Exécutable autonome (.exe) :</strong> application native <strong>.NET 8 / WebView2</strong> prête à lancer sans installation</li>
-        <li><strong>Pack installeur (.zip) :</strong> crée les raccourcis Bureau &amp; Menu Démarrer avec icône officielle <code>OrbeAI.ico</code></li>
-        <li><strong>Synchronisation cloud :</strong> même compte et même historique sur tous vos appareils</li>
-      </ul>
       <div class="dl-actions">
         <a class="btn-primary" style="text-align:center;" href="${esc(exeHref)}" download="Orbe-AI-Windows.exe">Télécharger pour Windows (.exe)</a>
         <div class="dl-actions-row">
           <a class="btn-secondary" href="${esc(zipHref)}" download="Orbe-AI-Windows.zip">Pack installeur (.zip)</a>
           <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
         </div>
-      </div>`;
+      </div>
+      <ul class="dl-list">
+        <li><strong>Exécutable autonome (.exe) :</strong> application native <strong>.NET 8 / WebView2</strong> prête à lancer sans installation</li>
+        <li><strong>Pack installeur (.zip) :</strong> crée les raccourcis Bureau &amp; Menu Démarrer avec icône officielle <code>OrbeAI.ico</code></li>
+        <li><strong>Synchronisation cloud :</strong> même compte et même historique sur tous vos appareils</li>
+      </ul>`;
     tip.textContent = "Astuce Windows : si SmartScreen demande confirmation, cliquez sur Informations complémentaires → Exécuter.";
   } else if (os === "ios") {
     const sz = fmtSize(f["Orbe-iOS-SwiftUI.zip"]?.size);
@@ -2544,11 +2632,6 @@ function renderDownloadPlatform(os) {
         <h5>📱 Orbe pour iPhone &amp; iPad (iOS)</h5>
         <span class="dl-tag">1 clic${sz ? ` · ${sz} SwiftUI` : " + IPA / SwiftUI"}</span>
       </div>
-      <ul class="dl-list">
-        <li><strong>Installation immédiate sans PC :</strong> téléchargez le profil iOS dans Safari, puis ouvrez <em>Réglages → Général → VPN et gestion de l'appareil → Installer</em></li>
-        <li>Alternative Safari : bouton <em>Partager → Sur l'écran d'accueil</em> (plein écran sans barre d'adresse)</li>
-        <li><strong>App native SwiftUI :</strong> build <code>.ipa</code> (AltStore / SideStore / Sideloadly) + projet Xcode complet</li>
-      </ul>
       <div class="dl-actions">
         <a class="btn-primary" style="text-align:center;" href="/api/downloads/orbe-ios.mobileconfig">Installer sur iPhone / iPad (1 clic)</a>
         <div class="dl-actions-row">
@@ -2556,7 +2639,12 @@ function renderDownloadPlatform(os) {
           <a class="btn-secondary" href="${esc(swiftZipHref)}" download="Orbe-iOS-SwiftUI.zip">Projet SwiftUI (.zip)</a>
           <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
         </div>
-      </div>`;
+      </div>
+      <ul class="dl-list">
+        <li><strong>Installation immédiate sans PC :</strong> téléchargez le profil iOS dans Safari, puis ouvrez <em>Réglages → Général → VPN et gestion de l'appareil → Installer</em></li>
+        <li>Alternative Safari : bouton <em>Partager → Sur l'écran d'accueil</em> (plein écran sans barre d'adresse)</li>
+        <li><strong>App native SwiftUI :</strong> build <code>.ipa</code> (AltStore / SideStore / Sideloadly) + projet Xcode complet</li>
+      </ul>`;
     tip.textContent = "Astuce iOS : utilisez Safari sur iPhone/iPad pour installer le profil 1 clic.";
   } else if (os === "android") {
     const apkSz = fmtSize(f["Orbe-Android.apk"]?.size);
@@ -2568,11 +2656,6 @@ function renderDownloadPlatform(os) {
         <h5>🤖 Orbe pour Android</h5>
         <span class="dl-tag">${apkSz ? `${apkSz} · APK signé + 1 clic` : `APK signé + WebApp${zipSz ? ` · ${zipSz}` : ""}`}</span>
       </div>
-      <ul class="dl-list">
-        <li><strong>APK Android natif (recommandé) :</strong> téléchargement direct compatible tous navigateurs Android (plein écran, micro, fichiers, téléchargements)</li>
-        <li><strong>Installation APK :</strong> ouvrez <code>Orbe-Android.apk</code> puis autorisez <em>Sources inconnues</em> si Android le demande</li>
-        <li><strong>Alternative sans APK :</strong> installez en WebApp via le bouton 1 clic ou Chrome <strong>⋮ → Installer l'application</strong></li>
-      </ul>
       <div class="dl-actions">
         <a class="btn-primary" style="text-align:center;" href="${esc(apkHref)}" download="Orbe-Android.apk">Télécharger l'APK Android (.apk)</a>
         <div class="dl-actions-row">
@@ -2580,7 +2663,12 @@ function renderDownloadPlatform(os) {
           <a class="btn-secondary" href="${esc(kotlinZipHref)}" download="Orbe-Android-Studio.zip">Projet Kotlin (.zip)</a>
           <a class="btn-secondary" href="${esc(gh)}" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
         </div>
-      </div>`;
+      </div>
+      <ul class="dl-list">
+        <li><strong>APK Android natif (recommandé) :</strong> téléchargement direct compatible tous navigateurs Android (plein écran, micro, fichiers, téléchargements)</li>
+        <li><strong>Installation APK :</strong> ouvrez <code>Orbe-Android.apk</code> puis autorisez <em>Sources inconnues</em> si Android le demande</li>
+        <li><strong>Alternative sans APK :</strong> installez en WebApp via le bouton 1 clic ou Chrome <strong>⋮ → Installer l'application</strong></li>
+      </ul>`;
     tip.textContent = "Astuce Android : si le navigateur bloque l'ouverture de l'APK, ouvrez-le depuis l'app Fichiers → Téléchargements.";
   }
 }
