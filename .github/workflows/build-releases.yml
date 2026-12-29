@@ -7,6 +7,11 @@ on:
         description: "Release tag (e.g. v2.5.0)"
         required: true
         default: "v2.5.0"
+      skip_apple:
+        description: "Skip Apple macOS/iOS build job (publish Android & Windows only)"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -106,6 +111,7 @@ jobs:
 
   build-apple:
     name: iOS IPA, SwiftUI ZIP & macOS SwiftUI DMG
+    if: ${{ inputs.skip_apple != true }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -169,6 +175,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [build-android, build-windows, build-apple]
+    if: ${{ !failure() && !cancelled() && needs.build-android.result == 'success' && needs.build-windows.result == 'success' && (needs.build-apple.result == 'success' || needs.build-apple.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -182,7 +189,9 @@ jobs:
           mkdir -p release-assets
           cp artifacts/android-dist/* release-assets/
           cp artifacts/windows-dist/* release-assets/
-          cp artifacts/apple-dist/* release-assets/
+          if [ -d artifacts/apple-dist ]; then
+            cp artifacts/apple-dist/* release-assets/
+          fi
           cp releases/orbe-ios.mobileconfig release-assets/Orbe-iOS.mobileconfig
           ls -lh release-assets/
 
@@ -204,7 +213,7 @@ jobs:
           - Compilation & signature de `Orbe-Android.apk` + support DownloadManager, permission micro runtime, correction edge-to-edge Android 15 (`targetSdk 35`)
           - Manifest PWA Android corrigé (vraies icônes `512x512` `any` + `maskable`) et Service Worker excluant `/api/*` et les binaires
           - `Orbe-AI-Windows.exe` single-file corrigé (`IncludeNativeLibrariesForSelfExtract`, icône 16–256 px, dialogue WebView2 Runtime, liens externes) et scripts `.bat`/`.ps1` corrigés pour espaces et OneDrive Desktop
-          - Détection iPadOS 13+, profil iOS `inline`, support `HEAD` & `Content-Length` + redirection 302 GitHub Releases dans `/api/downloads/[file].mjs`
+          - Détection iPadOS 13+, `GENERATE_INFOPLIST_FILE` dans `project.yml`, profil iOS `inline`, support `HEAD` & `Content-Length` + redirection 302 GitHub Releases dans `/api/downloads/[file].mjs`
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
