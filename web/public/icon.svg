@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="vOrb" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#D8B8FF"/>
+      <stop offset="52%" stop-color="#9D6BF2"/>
+      <stop offset="100%" stop-color="#6C38C9"/>
+    </radialGradient>
+    <clipPath id="vClip"><circle cx="64" cy="64" r="42"/></clipPath>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="#171614"/>
+  <circle cx="64" cy="64" r="50" stroke="#9D6BF2" stroke-opacity="0.34" stroke-width="1.6"/>
+  <circle cx="64" cy="64" r="42" fill="url(#vOrb)" stroke="#5A28B0" stroke-width="2.4"/>
+  <g clip-path="url(#vClip)">
+    <path d="M29 44 Q41 29 58 29 Q45 37 37 51 Z" fill="#FFFFFF" fill-opacity="0.68"/>
+    <ellipse cx="33" cy="60" rx="2.8" ry="4.6" transform="rotate(10 33 60)" fill="#FFFFFF" fill-opacity="0.65"/>
+  </g>
+</svg>

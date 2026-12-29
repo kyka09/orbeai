@@ -1,0 +1,15 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/api/downloads/index.html" },
+    { "source": "/api/settings", "destination": "/api/control/settings" },
+    { "source": "/api/usage", "destination": "/api/control/usage" },
+    { "source": "/api/evolve", "destination": "/api/control/evolve" },
+    { "source": "/v1/models", "destination": "/api/v1/models" },
+    { "source": "/v1/chat/completions", "destination": "/api/v1/chat/completions" },
+    { "source": "/logo.png", "destination": "/api/downloads/logo.png" },
+    { "source": "/icon.png", "destination": "/api/downloads/icon.png" },
+    { "source": "/icon-512.png", "destination": "/api/downloads/icon-512.png" },
+    { "source": "/icon-maskable-512.png", "destination": "/api/downloads/icon-maskable-512.png" },
+    { "source": "/apple-touch-icon.png", "destination": "/api/downloads/apple-touch-icon.png" }
+  ]
+}

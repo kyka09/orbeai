@@ -1,0 +1,340 @@
+import { corsHeaders, requireSession } from "../../lib/auth.mjs";
+import { getBlobSdk, useBlob } from "../../lib/store.mjs";
+
+const RELEASE_PREFIX = "releases/";
+const GITHUB_REPO = "kyka09/orbeai";
+const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
+const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
+const GITHUB_LATEST_DOWNLOAD = `${GITHUB_RELEASES_URL}/latest/download`;
+const APP_VERSION = "2.5.0";
+// Keep buffered serverless responses safely under Vercel's 4.5 MB payload limit
+const MAX_INLINE_STREAM_BYTES = 3_800_000;
+
+const ALLOWED_FILES = {
+  "Orbe-AI-macOS.dmg": { mime: "application/x-apple-diskimage", download: true, githubFallback: true },
+  "Orbe-AI-macOS-SwiftUI.dmg": { mime: "application/x-apple-diskimage", download: true, githubFallback: true },
+  "Orbe-AI-Windows.zip": { mime: "application/zip", download: true, githubFallback: true },
+  "Orbe-AI-Windows.exe": { mime: "application/vnd.microsoft.portable-executable", download: true, githubFallback: true },
+  "Orbe-iOS-SwiftUI.zip": { mime: "application/zip", download: true, githubFallback: true },
+  "Orbe-iOS.ipa": { mime: "application/octet-stream", download: true, githubFallback: true },
+  "Orbe-Android-Studio.zip": { mime: "application/zip", download: true, githubFallback: true },
+  "Orbe-Android.apk": { mime: "application/vnd.android.package-archive", download: true, githubFallback: true },
+  "logo.png": { mime: "image/png", download: false },
+  "icon.png": { mime: "image/png", download: false },
+  "icon-512.png": { mime: "image/png", download: false },
+  "icon-maskable-512.png": { mime: "image/png", download: false },
+  "apple-touch-icon.png": { mime: "image/png", download: false },
+  "index.html": { mime: "text/html; charset=utf-8", download: false, noCache: true }
+};
+
+let ghAssetsCache = { ts: 0, version: null, files: {} };
+
+function extractFile(request) {
+  const url = new URL(request.url);
+  if (url.pathname === "/" || url.pathname === "") return "index.html";
+  return decodeURIComponent(url.pathname.split("/").filter(Boolean).at(-1) || "");
+}
+
+async function readStreamBuffer(stream) {
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.byteLength;
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return Buffer.from(out);
+}
+
+async function fetchGithubLatestAssets() {
+  const now = Date.now();
+  if (now - ghAssetsCache.ts < 5 * 60 * 1000 && Object.keys(ghAssetsCache.files).length > 0) {
+    return ghAssetsCache;
+  }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "orbe-gateway"
+      }
+    });
+    if (!res.ok) return ghAssetsCache;
+    const rel = await res.json();
+    const files = {};
+    for (const asset of rel.assets || []) {
+      if (ALLOWED_FILES[asset.name]) {
+        files[asset.name] = {
+          size: asset.size,
+          uploadedAt: asset.updated_at || rel.published_at,
+          downloadUrl: asset.browser_download_url,
+          source: "github"
+        };
+      }
+    }
+    const tag = String(rel.tag_name || "").replace(/^v/i, "") || null;
+    ghAssetsCache = { ts: now, version: tag, files };
+  } catch {
+    // Keep last cache on transient GitHub API failure
+  }
+  return ghAssetsCache;
+}
+
+async function getBlobMeta(filename) {
+  if (!useBlob()) return null;
+  const blob = await getBlobSdk();
+  const pathname = `${RELEASE_PREFIX}${filename}`;
+  const { blobs } = await blob.list({ prefix: pathname, limit: 10 });
+  return blobs.find((b) => b.pathname === pathname) || null;
+}
+
+async function fetchBlobBuffer(entry) {
+  const blob = await getBlobSdk();
+  if (typeof blob.get === "function") {
+    try {
+      const r = await blob.get(entry.pathname, { access: "private" });
+      if (r?.stream) return await readStreamBuffer(r.stream);
+    } catch {}
+    try {
+      const r = await blob.get(entry.pathname, { access: "public" });
+      if (r?.stream) return await readStreamBuffer(r.stream);
+    } catch {}
+  }
+  const headers = {};
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.BLOB_READ_WRITE_TOKEN}`;
+  }
+  const res = await fetch(entry.url, { headers });
+  if (!res.ok) throw new Error(`Blob fetch HTTP ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+function buildMobileConfigXml(iconBase64, origin) {
+  const safeOrigin = origin.replace(/\/+$/, "") + "/";
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>FullScreen</key>
+      <true/>
+      ${iconBase64 ? `<key>Icon</key>\n      <data>${iconBase64}</data>` : ""}
+      <key>IgnoreManifestScope</key>
+      <false/>
+      <key>IsRemovable</key>
+      <true/>
+      <key>Label</key>
+      <string>Orbe</string>
+      <key>PayloadDescription</key>
+      <string>Installe Orbe sur l'écran d'accueil de votre iPhone en mode plein écran natif.</string>
+      <key>PayloadDisplayName</key>
+      <string>Orbe</string>
+      <key>PayloadIdentifier</key>
+      <string>com.orbeai.ios.webclip</string>
+      <key>PayloadType</key>
+      <string>com.apple.webClip.managed</string>
+      <key>PayloadUUID</key>
+      <string>6A7D1E42-9F80-4F2B-A3C8-1D2E9B7C4410</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Precomposed</key>
+      <true/>
+      <key>URL</key>
+      <string>${safeOrigin}</string>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>Application Orbe AI (WebClip plein écran) pour iOS et iPadOS.</string>
+  <key>PayloadDisplayName</key>
+  <string>Orbe AI pour iPhone</string>
+  <key>PayloadIdentifier</key>
+  <string>com.orbeai.ios.profile</string>
+  <key>PayloadOrganization</key>
+  <string>Orbe AI</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>E2B8F911-3C14-4C9A-82F1-0E8B3219C774</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>
+`;
+}
+
+async function handleGetOrHead(request, isHead) {
+  const file = extractFile(request);
+  const baseHeaders = corsHeaders(request);
+
+  if (file === "index") {
+    const files = {};
+    if (useBlob()) {
+      try {
+        const blob = await getBlobSdk();
+        const { blobs } = await blob.list({ prefix: RELEASE_PREFIX, limit: 100 });
+        for (const b of blobs) {
+          const name = b.pathname.slice(RELEASE_PREFIX.length);
+          if (ALLOWED_FILES[name]) {
+            files[name] = { size: b.size, uploadedAt: b.uploadedAt, source: "blob" };
+          }
+        }
+      } catch {}
+    }
+
+    const gh = await fetchGithubLatestAssets();
+    for (const [name, info] of Object.entries(gh.files || {})) {
+      if (!files[name] || (files[name].size || 0) > MAX_INLINE_STREAM_BYTES) {
+        files[name] = info;
+      } else {
+        files[name].githubUrl = info.downloadUrl;
+      }
+    }
+
+    const payload = JSON.stringify({
+      version: gh.version || APP_VERSION,
+      githubRepo: GITHUB_REPO_URL,
+      githubReleases: GITHUB_RELEASES_URL,
+      githubLatestDownload: GITHUB_LATEST_DOWNLOAD,
+      files
+    });
+    const len = Buffer.byteLength(payload, "utf8");
+    return new Response(isHead ? null : payload, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": String(len),
+        "Cache-Control": "public, max-age=60"
+      }
+    });
+  }
+
+  if (file === "orbe-ios.mobileconfig") {
+    let iconB64 = "";
+    try {
+      const iconMeta = (await getBlobMeta("apple-touch-icon.png")) || (await getBlobMeta("icon.png"));
+      if (iconMeta) {
+        const buf = await fetchBlobBuffer(iconMeta);
+        iconB64 = buf.toString("base64");
+      }
+    } catch {}
+    const origin = new URL(request.url).origin;
+    const xml = buildMobileConfigXml(iconB64, origin);
+    const len = Buffer.byteLength(xml, "utf8");
+    return new Response(isHead ? null : xml, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "Content-Type": "application/x-apple-aspen-config; charset=utf-8",
+        "Content-Disposition": 'inline; filename="Orbe-iOS.mobileconfig"',
+        "Content-Length": String(len),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store"
+      }
+    });
+  }
+
+  const spec = ALLOWED_FILES[file];
+  if (!spec) {
+    return Response.json(
+      { error: "Fichier introuvable" },
+      { status: 404, headers: baseHeaders }
+    );
+  }
+
+  const blobEntry = await getBlobMeta(file);
+
+  // If binary is missing in Blob or exceeds Vercel's 4.5 MB serverless payload limit,
+  // redirect cleanly to GitHub Releases CDN (supports HEAD, GET, Range, Content-Length & Android DownloadManager)
+  if (!blobEntry || (spec.download && blobEntry.size > MAX_INLINE_STREAM_BYTES)) {
+    if (spec.githubFallback) {
+      const gh = await fetchGithubLatestAssets();
+      const targetUrl = gh.files?.[file]?.downloadUrl || `${GITHUB_LATEST_DOWNLOAD}/${encodeURIComponent(file)}`;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          ...baseHeaders,
+          "Location": targetUrl,
+          "Cache-Control": "public, max-age=60"
+        }
+      });
+    }
+    return Response.json(
+      { error: "Fichier non publié" },
+      { status: 404, headers: baseHeaders }
+    );
+  }
+
+  const headers = {
+    ...baseHeaders,
+    "Content-Type": spec.mime,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": spec.noCache ? "no-cache" : spec.download ? "public, max-age=300" : "public, max-age=3600"
+  };
+  if (spec.download) {
+    headers["Content-Disposition"] = `attachment; filename="${file}"`;
+  }
+  if (typeof blobEntry.size === "number") {
+    headers["Content-Length"] = String(blobEntry.size);
+  }
+
+  if (isHead) {
+    return new Response(null, { status: 200, headers });
+  }
+
+  const buf = await fetchBlobBuffer(blobEntry);
+  headers["Content-Length"] = String(buf.byteLength);
+  return new Response(buf, { status: 200, headers });
+}
+
+export async function OPTIONS(request) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) });
+}
+
+export async function HEAD(request) {
+  return handleGetOrHead(request, true);
+}
+
+export async function GET(request) {
+  return handleGetOrHead(request, false);
+}
+
+export async function POST(request) {
+  const session = requireSession(request);
+  if (!session.ok) {
+    return Response.json({ error: session.error }, { status: 401, headers: corsHeaders(request) });
+  }
+  const file = extractFile(request);
+  const spec = ALLOWED_FILES[file];
+  if (!spec) {
+    return Response.json({ error: "Nom de fichier non autorisé" }, { status: 400, headers: corsHeaders(request) });
+  }
+  if (!useBlob()) {
+    return Response.json({ error: "Vercel Blob non configuré" }, { status: 500, headers: corsHeaders(request) });
+  }
+  const body = Buffer.from(await request.arrayBuffer());
+  if (body.byteLength === 0) {
+    return Response.json({ error: "Corps vide" }, { status: 400, headers: corsHeaders(request) });
+  }
+  const blob = await getBlobSdk();
+  const res = await blob.put(`${RELEASE_PREFIX}${file}`, body, {
+    access: "private",
+    allowOverwrite: true,
+    contentType: spec.mime
+  });
+  return Response.json(
+    { ok: true, file, size: body.byteLength, pathname: res.pathname },
+    { status: 200, headers: corsHeaders(request) }
+  );
+}

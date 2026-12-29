@@ -1,0 +1,215 @@
+name: Build & Publish Multi-Platform Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.5.0)"
+        required: true
+        default: "v2.5.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Android APK & Kotlin Project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Install Android SDK 35 components
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Decode signing keystore (if configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/orbe-release.p12"
+            echo "ORBE_KEYSTORE_PATH=$RUNNER_TEMP/orbe-release.p12" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed Android Release APK
+        working-directory: apps/android
+        env:
+          ORBE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORBE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORBE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verify APK signature & package assets
+        run: |
+          mkdir -p dist
+          APK="apps/android/app/build/outputs/apk/release/app-release.apk"
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" dist/Orbe-Android.apk
+          (cd apps && zip -qr "$GITHUB_WORKSPACE/dist/Orbe-Android-Studio.zip" android -x "android/.gradle/*" "android/app/build/*" "android/build/*")
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-dist
+          path: dist/*
+
+  build-windows:
+    name: Windows .NET 8 EXE & Installer ZIP
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish self-contained Orbe-AI-Windows.exe
+        run: |
+          dotnet publish apps/windows/OrbeAI.csproj -c Release -r win-x64 --self-contained true -o dist-win
+
+      - name: Package Windows EXE & Installer ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "dist-win/Orbe-AI-Windows.exe" "dist/Orbe-AI-Windows.exe"
+          $zipFiles = @(
+            "apps/windows/README-Windows.txt",
+            "apps/windows/Launch-Orbe.ps1",
+            "apps/windows/OrbeAI.csproj",
+            "apps/windows/Desinstaller-Orbe-AI.bat",
+            "apps/windows/Installer-Orbe-AI.bat",
+            "apps/windows/OrbeAI.ico",
+            "apps/windows/Program.cs"
+          )
+          Compress-Archive -Path $zipFiles -DestinationPath "dist/Orbe-AI-Windows.zip" -Force
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: dist/*
+
+  build-apple:
+    name: iOS IPA, SwiftUI ZIP & macOS SwiftUI DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: apps/apple
+        run: xcodegen generate
+
+      - name: Build iOS App & package unsigned IPA
+        working-directory: apps/apple
+        run: |
+          xcodebuild \
+            -project OrbePro.xcodeproj \
+            -scheme OrbePro-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p "$GITHUB_WORKSPACE/dist" Payload
+          cp -R build-ios/Build/Products/Release-iphoneos/OrbePro-iOS.app Payload/
+          zip -qr "$GITHUB_WORKSPACE/dist/Orbe-iOS.ipa" Payload
+          rm -rf Payload
+
+      - name: Build Universal macOS SwiftUI App & DMG
+        working-directory: apps/apple
+        run: |
+          xcodebuild \
+            -project OrbePro.xcodeproj \
+            -scheme OrbePro-macOS \
+            -configuration Release \
+            -arch arm64 -arch x86_64 \
+            ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build-mac \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p dmg-stage
+          cp -R build-mac/Build/Products/Release/OrbePro-macOS.app "dmg-stage/Orbe Pro.app"
+          codesign --force --deep --sign - "dmg-stage/Orbe Pro.app"
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "Orbe Pro macOS" -srcfolder dmg-stage -ov -format UDZO "$GITHUB_WORKSPACE/dist/Orbe-AI-macOS-SwiftUI.dmg"
+          rm -rf dmg-stage
+
+      - name: Package SwiftUI source ZIP
+        run: |
+          (cd apps && zip -qr "$GITHUB_WORKSPACE/dist/Orbe-iOS-SwiftUI.zip" apple -x "apple/build-*/*" "apple/*.xcodeproj/*")
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-dist
+          path: dist/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows, build-apple]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          cp artifacts/android-dist/* release-assets/
+          cp artifacts/windows-dist/* release-assets/
+          cp artifacts/apple-dist/* release-assets/
+          cp releases/orbe-ios.mobileconfig release-assets/Orbe-iOS.mobileconfig
+          ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          NOTES=$(cat <<'EOF'
+          ## Orbe AI — Multi-Platform Release
+
+          ### Téléchargements directs
+          - **Android (APK signé)** : `Orbe-Android.apk` (installable directement sur téléphone Android) + projet Kotlin `Orbe-Android-Studio.zip`
+          - **Windows (10/11)** : exécutable autonome `Orbe-AI-Windows.exe` (.NET 8 / WebView2) + installeur 1 clic `Orbe-AI-Windows.zip`
+          - **iOS (iPhone / iPad)** : profil 1 clic `Orbe-iOS.mobileconfig` (Safari) + `Orbe-iOS.ipa` (AltStore/SideStore/Sideloadly) + projet SwiftUI `Orbe-iOS-SwiftUI.zip`
+          - **macOS** : `Orbe-AI-macOS.dmg` (WebView + OrbeBridge) et `Orbe-AI-macOS-SwiftUI.dmg` (SwiftUI universel Apple Silicon & Intel)
+
+          ### Correctifs inclus
+          - Compilation & signature de `Orbe-Android.apk` + support DownloadManager, permission micro runtime, correction edge-to-edge Android 15 (`targetSdk 35`)
+          - Manifest PWA Android corrigé (vraies icônes `512x512` `any` + `maskable`) et Service Worker excluant `/api/*` et les binaires
+          - `Orbe-AI-Windows.exe` single-file corrigé (`IncludeNativeLibrariesForSelfExtract`, icône 16–256 px, dialogue WebView2 Runtime, liens externes) et scripts `.bat`/`.ps1` corrigés pour espaces et OneDrive Desktop
+          - Détection iPadOS 13+, profil iOS `inline`, support `HEAD` & `Content-Length` + redirection 302 GitHub Releases dans `/api/downloads/[file].mjs`
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "Orbe AI $TAG" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release-assets/* --title "Orbe AI $TAG" --notes "$NOTES" --latest
+          fi
