@@ -6,8 +6,9 @@ const GITHUB_REPO = "kyka09/orbeai";
 const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
 const GITHUB_LATEST_DOWNLOAD = `${GITHUB_RELEASES_URL}/latest/download`;
+const GITHUB_RAW_WEB = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/web`;
+const WEB_RELEASE_CUTOFF_MS = Date.parse("2026-12-29T02:00:00.000Z");
 const APP_VERSION = "2.5.0";
-// Keep buffered serverless responses safely under Vercel's 4.5 MB payload limit
 const MAX_INLINE_STREAM_BYTES = 3_800_000;
 
 const ALLOWED_FILES = {
@@ -21,13 +22,14 @@ const ALLOWED_FILES = {
   "Orbe-Android.apk": { mime: "application/vnd.android.package-archive", download: true, githubFallback: true },
   "logo.png": { mime: "image/png", download: false },
   "icon.png": { mime: "image/png", download: false },
-  "icon-512.png": { mime: "image/png", download: false },
-  "icon-maskable-512.png": { mime: "image/png", download: false },
+  "icon-512.png": { mime: "image/png", download: false, githubRawPath: "public/icon-512.png" },
+  "icon-maskable-512.png": { mime: "image/png", download: false, githubRawPath: "public/icon-maskable-512.png" },
   "apple-touch-icon.png": { mime: "image/png", download: false },
-  "index.html": { mime: "text/html; charset=utf-8", download: false, noCache: true }
+  "index.html": { mime: "text/html; charset=utf-8", download: false, noCache: true, githubRawPath: "index.html" }
 };
 
 let ghAssetsCache = { ts: 0, version: null, files: {} };
+const rawAssetCache = new Map();
 
 function extractFile(request) {
   const url = new URL(request.url);
@@ -52,6 +54,23 @@ async function readStreamBuffer(stream) {
     offset += c.byteLength;
   }
   return Buffer.from(out);
+}
+
+async function fetchGithubRawAsset(relPath, ttlMs) {
+  const now = Date.now();
+  const cached = rawAssetCache.get(relPath);
+  if (cached && now - cached.ts < ttlMs) return cached.buf;
+  try {
+    const res = await fetch(`${GITHUB_RAW_WEB}/${relPath}`, {
+      headers: { "User-Agent": "orbe-gateway" }
+    });
+    if (!res.ok) return cached?.buf || null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    rawAssetCache.set(relPath, { ts: now, buf });
+    return buf;
+  } catch {
+    return cached?.buf || null;
+  }
 }
 
 async function fetchGithubLatestAssets() {
@@ -81,9 +100,7 @@ async function fetchGithubLatestAssets() {
     }
     const tag = String(rel.tag_name || "").replace(/^v/i, "") || null;
     ghAssetsCache = { ts: now, version: tag, files };
-  } catch {
-    // Keep last cache on transient GitHub API failure
-  }
+  } catch {}
   return ghAssetsCache;
 }
 
@@ -194,7 +211,10 @@ async function handleGetOrHead(request, isHead) {
 
     const gh = await fetchGithubLatestAssets();
     for (const [name, info] of Object.entries(gh.files || {})) {
-      if (!files[name] || (files[name].size || 0) > MAX_INLINE_STREAM_BYTES) {
+      const existing = files[name];
+      const ghTs = info.uploadedAt ? Date.parse(info.uploadedAt) : 0;
+      const blobTs = existing?.uploadedAt ? Date.parse(existing.uploadedAt) : 0;
+      if (!existing || existing.size > MAX_INLINE_STREAM_BYTES || ghTs >= blobTs) {
         files[name] = info;
       } else {
         files[name].githubUrl = info.downloadUrl;
@@ -255,12 +275,44 @@ async function handleGetOrHead(request, isHead) {
 
   const blobEntry = await getBlobMeta(file);
 
-  // If binary is missing in Blob or exceeds Vercel's 4.5 MB serverless payload limit,
-  // redirect cleanly to GitHub Releases CDN (supports HEAD, GET, Range, Content-Length & Android DownloadManager)
-  if (!blobEntry || (spec.download && blobEntry.size > MAX_INLINE_STREAM_BYTES)) {
-    if (spec.githubFallback) {
-      const gh = await fetchGithubLatestAssets();
-      const targetUrl = gh.files?.[file]?.downloadUrl || `${GITHUB_LATEST_DOWNLOAD}/${encodeURIComponent(file)}`;
+  // Serve updated web shell (index.html) & 512px PWA icons from kyka09/orbeai unless a newer Blob upload exists
+  if (spec.githubRawPath) {
+    const blobTs = blobEntry?.uploadedAt ? Date.parse(blobEntry.uploadedAt) : 0;
+    const preferBlob = Boolean(blobEntry && blobTs > WEB_RELEASE_CUTOFF_MS);
+    if (!preferBlob) {
+      const ttl = spec.noCache ? 60_000 : 3_600_000;
+      const rawBuf = await fetchGithubRawAsset(spec.githubRawPath, ttl);
+      if (rawBuf) {
+        return new Response(isHead ? null : rawBuf, {
+          status: 200,
+          headers: {
+            ...baseHeaders,
+            "Content-Type": spec.mime,
+            "Content-Length": String(rawBuf.byteLength),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": spec.noCache
+              ? "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
+              : "public, max-age=3600, s-maxage=86400"
+          }
+        });
+      }
+    }
+  }
+
+  // For downloadable platform installers/packages, prefer GitHub Releases CDN (supports HEAD, GET, Range,
+  // Content-Length and files > 4.5 MB) unless a strictly newer Blob upload exists under MAX_INLINE_STREAM_BYTES
+  if (spec.githubFallback) {
+    const gh = await fetchGithubLatestAssets();
+    const ghAsset = gh.files?.[file];
+    const ghTs = ghAsset?.uploadedAt ? Date.parse(ghAsset.uploadedAt) : 0;
+    const blobTs = blobEntry?.uploadedAt ? Date.parse(blobEntry.uploadedAt) : 0;
+    const useBlobDirect = Boolean(
+      blobEntry &&
+      blobEntry.size <= MAX_INLINE_STREAM_BYTES &&
+      (!ghAsset || blobTs > ghTs)
+    );
+    if (!useBlobDirect) {
+      const targetUrl = ghAsset?.downloadUrl || `${GITHUB_LATEST_DOWNLOAD}/${encodeURIComponent(file)}`;
       return new Response(null, {
         status: 302,
         headers: {
@@ -270,6 +322,9 @@ async function handleGetOrHead(request, isHead) {
         }
       });
     }
+  }
+
+  if (!blobEntry) {
     return Response.json(
       { error: "Fichier non publié" },
       { status: 404, headers: baseHeaders }
