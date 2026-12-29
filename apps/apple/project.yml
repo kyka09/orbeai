@@ -7,6 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: "2.5.0"
     CURRENT_PROJECT_VERSION: "250"
 
@@ -26,6 +27,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Orbe utilise le microphone pour la dictée vocale."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Orbe transcrit votre voix en texte."
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
 
   OrbePro-macOS:
     type: application
@@ -37,6 +39,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.orbepro.macos
         INFOPLIST_KEY_CFBundleDisplayName: Orbe Pro
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.productivity"
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Orbe utilise le microphone pour la dictée vocale."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Orbe transcrit votre voix en texte."
         ENABLE_APP_SANDBOX: YES
