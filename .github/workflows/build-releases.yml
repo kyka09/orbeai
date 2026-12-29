@@ -106,7 +106,7 @@ jobs:
 
   build-apple:
     name: iOS IPA, SwiftUI ZIP & macOS SwiftUI DMG
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
